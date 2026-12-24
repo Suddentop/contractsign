@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="robots" content="noindex">
+<title>근로계약 사업주 화면</title>
+<style>
+  :root { --ink:#1d2433; --sub:#5b6476; --line:#d9dee8; --brand:#2456d8; --bg:#f5f7fb; --err:#c62828; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+         color:var(--ink); background:var(--bg); font-size:16px; line-height:1.55; -webkit-text-size-adjust:100%; }
+  .wrap { max-width:720px; margin:0 auto; padding:16px 14px 48px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 16px; margin-bottom:14px; }
+  h1 { font-size:20px; text-align:center; margin:4px 0 14px; padding:10px; border:2px solid var(--ink); }
+  h2 { font-size:17px; margin:0 0 10px; }
+  .doc p { margin:2px 0; font-size:15px; word-break:keep-all; }
+  .doc p.h { font-weight:700; margin-top:10px; }
+  .doc p.i { padding-left:14px; color:#2b3242; }
+  .sign-block { margin-top:16px; padding-top:12px; border-top:1px dashed var(--line); font-size:15px; }
+  label { display:block; font-weight:600; font-size:15px; margin:12px 0 6px; }
+  .hint { font-weight:400; color:var(--sub); font-size:13px; }
+  input[type=text], input[type=tel], input[type=email], input[type=password] {
+    width:100%; padding:12px; font-size:16px; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  input:focus { outline:2px solid var(--brand); border-color:transparent; }
+  .rrn { display:flex; align-items:center; gap:8px; }
+  .rrn input { flex:1; }
+  .check { display:flex; gap:10px; align-items:flex-start; font-weight:400; margin:12px 0; }
+  .check input { width:22px; height:22px; margin-top:2px; flex:none; }
+  .privacy { font-size:13px; color:var(--sub); background:var(--bg); border-radius:10px; padding:10px 12px; }
+  .pad-wrap { position:relative; border:2px dashed #9aa6bf; border-radius:12px; background:#fff; height:180px; touch-action:none; }
+  canvas { width:100%; height:100%; display:block; touch-action:none; border-radius:12px; }
+  .pad-ph { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#a0a8b8; pointer-events:none; }
+  .row { display:flex; gap:10px; margin-top:10px; }
+  button { font-size:16px; border-radius:12px; border:0; padding:14px 16px; cursor:pointer; }
+  .primary { background:var(--brand); color:#fff; width:100%; font-weight:700; margin-top:16px; }
+  .primary:disabled { background:#9aa6bf; }
+  .ghost { background:#eef1f7; color:var(--ink); }
+  .err { color:var(--err); font-size:14px; margin-top:10px; min-height:1em; }
+  .center { text-align:center; }
+  .muted { color:var(--sub); font-size:14px; }
+  .hidden { display:none !important; }
+  .spinner { width:28px; height:28px; border:3px solid #cfd6e4; border-top-color:var(--brand); border-radius:50%;
+             animation:spin 0.9s linear infinite; margin:18px auto; }
+  .tabs { display:flex; gap:6px; margin-bottom:12px; overflow-x:auto; }
+  .tabs button { flex:1; padding:10px 8px; font-size:15px; background:#e6ebf5; color:var(--ink); white-space:nowrap; }
+  .tabs button.on { background:var(--brand); color:#fff; font-weight:700; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid2 label { margin-top:8px; }
+  select, input[type=date], input[type=time], input[type=number], textarea {
+    width:100%; padding:12px; font-size:16px; border:1px solid var(--line); border-radius:10px; background:#fff; font-family:inherit; }
+  textarea { min-height:70px; }
+  details.more { margin-top:12px; } details.more summary { font-weight:600; cursor:pointer; padding:6px 0; }
+  .item { border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:10px; }
+  .item .top { display:flex; justify-content:space-between; gap:8px; font-weight:600; }
+  .badge { font-size:13px; padding:2px 8px; border-radius:999px; background:#fff3d6; color:#8a5a00; white-space:nowrap; }
+  .badge.ok { background:#dff5e3; color:#1f6b33; }
+  .item .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .item .acts button, .item .acts a { font-size:14px; padding:9px 12px; border-radius:10px; background:#eef1f7; color:var(--ink); text-decoration:none; }
+  .linkbox { word-break:break-all; background:var(--bg); padding:10px; border-radius:10px; font-size:14px; margin:10px 0; }
+  .ok-msg { color:#1f6b33; font-weight:600; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loading" class="card center"><div class="spinner"></div><div class="muted">계약서를 불러오는 중이에요…</div></div>
+  <div id="message" class="card center hidden"></div>
+
+  <!-- 근로자 화면 -->
+  <div id="worker" class="hidden">
+    <div class="card doc">
+      <h1 id="title"></h1>
+      <div id="lines"></div>
+      <div class="sign-block">
+        <div><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
+        <div>주 소 : <span id="cAddr"></span></div>
+        <div>대 표 자 : <span id="cCeo"></span> (서명)</div>
+      </div>
+    </div>
+
+    <form id="form" class="card" autocomplete="on" novalidate>
+      <h2>근로자 인적사항</h2>
+      <label for="name">성명</label>
+      <input id="name" type="text" autocomplete="name" maxlength="30" required>
+
+      <label>주민등록번호 <span class="hint">세금·4대보험 신고에 쓰여요</span></label>
+      <div class="rrn">
+        <input id="rrnFront" type="tel" inputmode="numeric" maxlength="6" placeholder="앞 6자리" aria-label="주민등록번호 앞자리">
+        <span>-</span>
+        <input id="rrnBack" type="password" inputmode="numeric" maxlength="7" placeholder="뒤 7자리" aria-label="주민등록번호 뒷자리" autocomplete="off">
+      </div>
+
+      <label for="address">주소</label>
+      <input id="address" type="text" autocomplete="street-address" maxlength="150">
+
+      <label for="phone">연락처</label>
+      <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" maxlength="20">
+
+      <label for="email">이메일 <span class="hint">(선택) 적으면 서명본 사본을 메일로 보내드려요</span></label>
+      <input id="email" type="email" autocomplete="email" maxlength="100">
+
+      <label class="check"><input id="agreeContract" type="checkbox">
+        <span>위 근로계약서 내용을 모두 읽고 확인했습니다.</span></label>
+
+      <div class="privacy">
+        <b>개인정보 수집·이용 안내</b><br>
+        · 수집 항목: 성명, 주민등록번호, 주소, 연락처, 이메일(선택), 서명<br>
+        · 목적: 근로계약 체결, 임금 지급, 세금·4대보험 신고<br>
+        · 보관: 관계 법령이 정한 기간 동안 사업주가 보관 후 파기
+      </div>
+      <label class="check"><input id="agreePrivacy" type="checkbox">
+        <span>개인정보 수집·이용 안내를 확인했습니다.</span></label>
+
+      <h2 style="margin-top:18px">서명</h2>
+      <div class="pad-wrap" id="padWrap"><canvas id="pad"></canvas><div class="pad-ph" id="padPh">여기에 손가락으로 서명해 주세요</div></div>
+      <div class="row"><button type="button" class="ghost" id="clearBtn">서명 지우기</button></div>
+
+      <div class="err" id="err"></div>
+      <button type="submit" class="primary" id="submitBtn">서명하고 제출하기</button>
+    </form>
+  </div>
+
+  <!-- 제출 완료 -->
+  <div id="done" class="card center hidden">
+    <h2>제출이 끝났어요</h2>
+    <p class="muted" id="doneMsg">서명한 근로계약서가 사업주에게 전달됐어요.</p>
+    <button class="primary" id="dlBtn" type="button">내 사본 PDF 받기</button>
+    <p class="muted" style="margin-top:12px">사본은 개인정보가 들어 있으니 안전하게 보관해 주세요.</p>
+  </div>
+
+  <!-- 사업주 전용 화면 -->
+  <div id="admin" class="hidden">
+    <div class="card">
+      <h2 id="aCompany">사업주 화면</h2>
+      <div class="tabs">
+        <button type="button" data-tab="tNew" class="on">새 계약</button>
+        <button type="button" data-tab="tList">계약 찾기</button>
+        <button type="button" data-tab="tSites">공사별 보기</button>
+        <button type="button" data-tab="tSign">대표자 서명</button>
+      </div>
+
+      <!-- 새 계약 -->
+      <div id="tNew" class="tab">
+        <form id="newForm" novalidate>
+          <div id="editBanner" class="privacy hidden" style="margin-bottom:8px"></div>
+          <label for="nPlace">근무 장소(현장)</label>
+          <select id="nPlace"></select>
+          <p class="muted" id="nTplNote" style="margin:6px 0 0"></p>
+          <div id="newSiteBox" class="hidden">
+            <label for="nSiteName">새 현장명</label><input id="nSiteName" type="text" maxlength="100">
+            <label for="nSiteAddr">현장 주소</label><input id="nSiteAddr" type="text" maxlength="200">
+            <label class="check"><input id="nSaveSite" type="checkbox" checked><span>현장 목록에 저장해서 다음에도 고르기</span></label>
+          </div>
+          <div class="grid2">
+            <div><label for="nStart">계약 시작일</label><input id="nStart" type="date"></div>
+            <div><label for="nEnd">계약 종료일</label><input id="nEnd" type="date"></div>
+          </div>
+          <label for="nJob">업무 내용(직종)</label><input id="nJob" type="text" placeholder="예) 보통인부" maxlength="100">
+          <div class="grid2">
+            <div><label for="nT1">시업 시각</label><input id="nT1" type="time"></div>
+            <div><label for="nT2">종업 시각</label><input id="nT2" type="time"></div>
+          </div>
+          <div class="grid2">
+            <div><label for="nWageType">임금 형태</label><select id="nWageType"><option>일급</option><option>시간급</option><option>월급</option></select></div>
+            <div><label for="nWage">임금액(원)</label><input id="nWage" type="number" inputmode="numeric" min="0"></div>
+          </div>
+          <div class="grid2">
+            <div><label for="nPayDay">임금지급일</label><input id="nPayDay" type="text" placeholder="매일 / 매월 10일"></div>
+            <div><label for="nPayMethod">지급방법</label><select id="nPayMethod"><option>계좌</option><option>현금</option></select></div>
+          </div>
+          <details class="more" id="moreBox">
+            <summary>근로시간·휴일·수당 등 더 보기</summary>
+            <div class="grid2">
+              <div><label for="nDayH">1일 근로시간</label><input id="nDayH" type="number" inputmode="numeric"></div>
+              <div><label for="nWeekH">1주 근로시간</label><input id="nWeekH" type="number" inputmode="numeric"></div>
+            </div>
+            <label for="nBreaks">휴게시간</label><input id="nBreaks" type="text" placeholder="12:00 ~ 13:00">
+            <div class="grid2">
+              <div><label for="nDays">주 근무일수</label><input id="nDays" type="number" inputmode="numeric"></div>
+              <div><label for="nHoliday">주휴일(요일)</label><input id="nHoliday" type="text" placeholder="일"></div>
+            </div>
+            <label for="nDayNames">근무요일</label><input id="nDayNames" type="text" placeholder="월~금">
+            <label for="nBonus">상여금(원) <span class="hint">없으면 비워 두세요</span></label><input id="nBonus" type="number" inputmode="numeric">
+            <label for="nAllow">그 밖의 수당 <span class="hint">예) 식대 10,000원</span></label><input id="nAllow" type="text">
+            <label for="nIns">사회보험 예외 사항 <span class="hint">없으면 비워 두세요</span></label><input id="nIns" type="text">
+            <label for="nExtra">그 밖의 사항(추가)</label><textarea id="nExtra" maxlength="500"></textarea>
+          </details>
+          <label class="check"><input id="nSaveDefaults" type="checkbox"><span>이 근로조건을 이 공사의 기본값으로 저장 (다음에 이 공사를 고르면 자동으로 채워져요)</span></label>
+          <div class="err" id="nErr"></div>
+          <button type="submit" class="primary" id="nSave">저장하고 근로자 링크 만들기</button>
+        </form>
+        <div id="newDone" class="hidden">
+          <p class="ok-msg">근로자 링크를 만들었어요.</p>
+          <div class="linkbox" id="newLink"></div>
+          <div class="row">
+            <button type="button" class="ghost" id="newShare" style="flex:1">공유하기</button>
+            <button type="button" class="ghost" id="newCopy" style="flex:1">링크 복사</button>
+          </div>
+          <a class="primary" id="newSms" target="_top" style="display:block;text-align:center;text-decoration:none;border-radius:12px;padding:14px">문자로 보내기</a>
+          <button type="button" class="ghost" id="newAgain" style="width:100%;margin-top:10px">같은 조건으로 한 명 더 만들기</button>
+        </div>
+      </div>
+
+      <!-- 계약 목록 -->
+      <div id="tList" class="tab hidden">
+        <div class="grid2">
+          <div><label for="fWorker">근로자 이름</label><input id="fWorker" type="text" placeholder="예) 홍길동"></div>
+          <div><label for="fPlace">공사장명</label><input id="fPlace" type="text" placeholder="예) 송도"></div>
+        </div>
+        <div class="grid2">
+          <div><label for="fFrom">기간 (부터)</label><input id="fFrom" type="date"></div>
+          <div><label for="fTo">기간 (까지)</label><input id="fTo" type="date"></div>
+        </div>
+        <div class="grid2">
+          <div><label for="fBasis">날짜 기준</label><select id="fBasis"><option value="work">근로계약 기간</option><option value="signed">서명한 날짜</option></select></div>
+          <div><label for="fStatus">상태</label><select id="fStatus"><option value="">전체</option><option>서명 완료</option><option>서명 대기</option></select></div>
+        </div>
+        <div class="row"><button type="button" class="ghost" id="fReset" style="flex:1">조건 지우기</button></div>
+        <p class="muted" id="fCount" style="margin-top:12px"></p>
+        <div id="listBox"></div>
+      </div>
+
+      <!-- 현장 -->
+      <div id="tSites" class="tab hidden">
+        <div id="siteBrowse">
+          <div class="grid2">
+            <div><label for="qText">공사명 검색</label><input id="qText" type="text" placeholder="예) 송도"></div>
+            <div><label for="qMonth">이 달에 했던 공사</label><input id="qMonth" type="month"></div>
+          </div>
+          <div id="siteList" style="margin-top:12px"></div>
+          <details class="more">
+            <summary>새 공사(현장) 등록</summary>
+            <label for="sName">공사(현장)명</label><input id="sName" type="text" maxlength="100">
+            <label for="sAddr">현장 주소</label><input id="sAddr" type="text" maxlength="200">
+            <div class="grid2">
+              <div><label for="sStart">공사 시작일</label><input id="sStart" type="date"></div>
+              <div><label for="sEnd">공사 종료일</label><input id="sEnd" type="date"></div>
+            </div>
+            <div class="err" id="sErr"></div>
+            <button type="button" class="primary" id="sAdd">공사 등록</button>
+          </details>
+        </div>
+        <div id="siteDetail" class="hidden">
+          <button type="button" class="ghost" id="sBack">← 공사 목록</button>
+          <h2 id="dName" style="margin-top:12px"></h2>
+          <p class="muted" id="dMeta"></p>
+          <details class="more">
+            <summary>공사 정보 고치기</summary>
+            <label for="dAddr">현장 주소</label><input id="dAddr" type="text" maxlength="200">
+            <div class="grid2">
+              <div><label for="dStart">공사 시작일</label><input id="dStart" type="date"></div>
+              <div><label for="dEnd">공사 종료일</label><input id="dEnd" type="date"></div>
+            </div>
+            <p class="muted">이미 서명된 계약서 PDF는 바뀌지 않아요.</p>
+            <div class="err" id="dErr"></div>
+            <button type="button" class="primary" id="dSave">저장</button>
+          </details>
+          <details class="more" id="tplBox">
+            <summary>이 공사의 계약서 문구 고치기</summary>
+            <p class="muted">기본은 고용노동부 건설일용근로자 표준근로계약서 문구예요. 여기서 고친 문구는 <b>앞으로 이 공사로 만드는 링크에만</b> 들어가고, 이미 만든 링크와 서명된 계약서는 그대로예요.<br>
+            {중괄호} 칸은 근로조건으로 바뀌어 들어가니 지우지 마세요. 숫자로 시작하는 줄은 굵은 항목 제목이 됩니다.</p>
+            <p class="muted" id="tplState"></p>
+            <textarea id="tplText" style="min-height:320px;font-size:14px;line-height:1.5"></textarea>
+            <div class="err" id="tplErr"></div>
+            <div class="row">
+              <button type="button" class="ghost" id="tplReset" style="flex:1">표준서식으로 되돌리기</button>
+              <button type="button" class="primary" id="tplSave" style="flex:1;margin-top:0">문구 저장</button>
+            </div>
+          </details>
+          <button type="button" class="primary" id="dNew">이 공사로 새 계약 만들기</button>
+          <h2 style="margin-top:18px">이 공사의 계약 <span class="muted" id="dCount"></span></h2>
+          <div id="dList"></div>
+        </div>
+      </div>
+
+      <!-- 대표자 서명 -->
+      <div id="tSign" class="tab hidden">
+        <p class="muted" id="ownerInfo"></p>
+        <div class="pad-wrap" id="padWrap2"><canvas id="pad2"></canvas><div class="pad-ph" id="padPh2">대표자 서명</div></div>
+        <div class="row"><button type="button" class="ghost" id="clearBtn2">지우기</button></div>
+        <div class="err" id="err2"></div>
+        <button type="button" class="primary" id="ownerSave">이 서명으로 등록하기</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+ * 공용 사업주 페이지 (구글 밖 무료 웹페이지에 올리는 파일, 고칠 곳 없음)
+ * 링크 형식: 이 페이지 주소?a=<사업체 웹앱 배포ID>.<사업주 전용 키>
+ * 이 페이지는 아무것도 저장하지 않고, 모든 기능을 그 사업체의 구글 Apps Script로 보냅니다.
+ * 쿠키 없이 부르므로 휴대폰 크롬에 구글 계정이 로그인돼 있어도 열립니다.
+ * ============================================================ */
+var API_URL = '';
+function makeRunner_(ok, fail) {
+  return new Proxy({}, { get: function (_, name) {
+    if (name === 'withSuccessHandler') return function (f) { return makeRunner_(f, fail); };
+    if (name === 'withFailureHandler') return function (f) { return makeRunner_(ok, f); };
+    return function () {
+      var args = Array.prototype.slice.call(arguments);
+      fetch(API_URL, {
+        method: 'POST', credentials: 'omit', redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'call', fn: name, args: args })
+      }).then(function (r) { return r.json(); }).then(function (res) {
+        if (res && res.error) { if (fail) fail({ message: res.error }); }
+        else if (ok) ok(res ? res.result : null);
+      }).catch(function () { if (fail) fail({ message: '연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.' }); });
+    };
+  } });
+}
+var google = { script: { run: makeRunner_(null, null) } };
+</script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var params = {};
+  var pdfData = null, pdfName = 'contract.pdf';
+
+  function show(id) {
+    ['loading', 'message', 'worker', 'done', 'admin'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    window.scrollTo(0, 0);
+  }
+  function message(text) { $('message').textContent = text; show('message'); }
+
+  /* ---------- 서명 패드 ---------- */
+  function makePad(canvas, placeholder) {
+    var ctx = canvas.getContext('2d'), drawing = false, strokes = 0, last = null;
+    function resize() {
+      var r = canvas.getBoundingClientRect(), dpr = Math.max(window.devicePixelRatio || 1, 1);
+      var keep = strokes ? canvas.toDataURL() : null;
+      canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineWidth = 2.6; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+      if (keep) { var img = new Image(); img.onload = function () { ctx.drawImage(img, 0, 0, r.width, r.height); }; img.src = keep; }
+    }
+    function pos(e) { var r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    canvas.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); drawing = true; last = pos(e); canvas.setPointerCapture(e.pointerId);
+      ctx.beginPath(); ctx.arc(last.x, last.y, 1.2, 0, Math.PI * 2); ctx.fillStyle = '#111'; ctx.fill();
+      strokes++; placeholder.classList.add('hidden');
+    });
+    canvas.addEventListener('pointermove', function (e) {
+      if (!drawing) return; e.preventDefault();
+      var p = pos(e); ctx.beginPath(); ctx.moveTo(last.x, last.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last = p;
+    });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (t) { canvas.addEventListener(t, function () { drawing = false; }); });
+    window.addEventListener('resize', resize);
+    setTimeout(resize, 0);
+    return {
+      clear: function () { ctx.clearRect(0, 0, canvas.width, canvas.height); strokes = 0; placeholder.classList.remove('hidden'); },
+      isEmpty: function () { return strokes === 0; },
+      toPng: function () {
+        // 서명 부분만 남기도록 여백을 잘라서 내보냄
+        var w = canvas.width, h = canvas.height, d = ctx.getImageData(0, 0, w, h).data;
+        var minX = w, minY = h, maxX = -1, maxY = -1;
+        for (var y = 0; y < h; y += 2) for (var x = 0; x < w; x += 2) {
+          if (d[(y * w + x) * 4 + 3] > 0) { if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y; }
+        }
+        if (maxX < 0) return canvas.toDataURL('image/png');
+        var pad = 12; minX = Math.max(0, minX - pad); minY = Math.max(0, minY - pad);
+        maxX = Math.min(w, maxX + pad); maxY = Math.min(h, maxY + pad);
+        var out = document.createElement('canvas'), scale = Math.min(1, 600 / (maxX - minX));
+        out.width = Math.round((maxX - minX) * scale); out.height = Math.round((maxY - minY) * scale);
+        out.getContext('2d').drawImage(canvas, minX, minY, maxX - minX, maxY - minY, 0, 0, out.width, out.height);
+        return out.toDataURL('image/png');
+      }
+    };
+  }
+
+  /* ---------- 근로자 화면 ---------- */
+  var contractVersion = '';
+  function renderContract(res) {
+    contractVersion = res.version || '';
+    $('title').textContent = res.title || '근로계약서';
+    var box = $('lines'); box.innerHTML = '';
+    res.lines.forEach(function (l) {
+      var p = document.createElement('p');
+      p.textContent = l.h || l.p;
+      if (l.h) p.className = 'h'; else if (/^[-※·]/.test(l.p)) p.className = 'i';
+      box.appendChild(p);
+    });
+    var c = res.company || {};
+    $('cName').textContent = c.name || ''; $('cPhone').textContent = c.phone || '';
+    $('cAddr').textContent = c.address || ''; $('cCeo').textContent = c.ceo || '';
+    show('worker');
+    var pad = makePad($('pad'), $('padPh'));
+    $('clearBtn').onclick = function () { pad.clear(); };
+    $('rrnFront').addEventListener('input', function () {
+      this.value = this.value.replace(/\D/g, ''); if (this.value.length === 6) $('rrnBack').focus();
+    });
+    $('rrnBack').addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); });
+
+    $('form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = {
+        name: $('name').value.trim(), rrnFront: $('rrnFront').value, rrnBack: $('rrnBack').value,
+        address: $('address').value.trim(), phone: $('phone').value.trim(), email: $('email').value.trim(),
+        agreeContract: $('agreeContract').checked, agreePrivacy: $('agreePrivacy').checked
+      };
+      var err = '';
+      if (!f.name) err = '성명을 적어 주세요.';
+      else if (f.rrnFront.length !== 6 || f.rrnBack.length !== 7) err = '주민등록번호 13자리를 확인해 주세요.';
+      else if (!f.address) err = '주소를 적어 주세요.';
+      else if (f.phone.replace(/\D/g, '').length < 9) err = '연락처를 확인해 주세요.';
+      else if (!f.agreeContract || !f.agreePrivacy) err = '확인란 두 곳에 체크해 주세요.';
+      else if (pad.isEmpty()) err = '서명을 해 주세요.';
+      $('err').textContent = err;
+      if (err) return;
+      f.signature = pad.toPng();
+      f.version = contractVersion;
+      var btn = $('submitBtn'); btn.disabled = true; btn.textContent = '저장하는 중이에요…';
+      google.script.run
+        .withSuccessHandler(function (r) {
+          pdfData = r.pdfBase64; pdfName = r.fileName;
+          if (r.emailed) $('doneMsg').textContent = '서명한 근로계약서가 사업주에게 전달됐고, 적어 주신 이메일로 사본을 보냈어요.';
+          show('done');
+        })
+        .withFailureHandler(function (er) {
+          btn.disabled = false; btn.textContent = '서명하고 제출하기';
+          $('err').textContent = (er && er.message) ? er.message : '저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+        })
+        .submitContract(params.id, f);
+    });
+  }
+
+  $('dlBtn').onclick = function () {
+    if (!pdfData) return;
+    var bin = atob(pdfData), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' }));
+    var a = document.createElement('a'); a.href = url; a.download = pdfName; a.target = '_blank';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  };
+
+  /* ---------- 사업주 전용 화면 ---------- */
+  var A = { data: null, pad: null, lastLink: '' };
+  var NEW_SITE = '__new__';
+  var fields = { place: 'nPlace', startDate: 'nStart', endDate: 'nEnd', job: 'nJob', startTime: 'nT1', endTime: 'nT2',
+    wageType: 'nWageType', wage: 'nWage', payDay: 'nPayDay', payMethod: 'nPayMethod', dayHours: 'nDayH', weekHours: 'nWeekH',
+    breaks: 'nBreaks', workDays: 'nDays', weeklyHoliday: 'nHoliday', workDayNames: 'nDayNames', bonus: 'nBonus',
+    allowance: 'nAllow', insuranceException: 'nIns', extra: 'nExtra' };
+  function today() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+
+  function fillSites(selected) {
+    var sel = $('nPlace'); sel.innerHTML = '';
+    var add = function (v, t) { var o = document.createElement('option'); o.value = v; o.textContent = t; sel.appendChild(o); };
+    var names = A.data.sites.map(function (x) { return x.name; });
+    A.data.sites.forEach(function (x) { add(x.name, x.name + (x.address ? ' · ' + x.address : '')); });
+    if (selected && names.indexOf(selected) < 0) add(selected, selected);
+    add(NEW_SITE, '+ 새 현장 직접 입력');
+    sel.value = selected || (names[0] || NEW_SITE);
+    $('newSiteBox').classList.toggle('hidden', sel.value !== NEW_SITE);
+    tplNote();
+    renderSites();
+  }
+
+  /* 공사(현장)별로 묶기: 공사 목록의 기간이 없으면 그 공사 계약들의 기간으로 채움 */
+  function siteOf(name) { return A.data.sites.filter(function (x) { return x.name === name; })[0]; }
+  function tplNote() {
+    var v = $('nPlace').value, st = siteOf(v);
+    $('nTplNote').textContent = v === NEW_SITE ? '새 공사는 표준서식 문구로 만들어져요.'
+      : (st && st.template ? '이 공사는 고친 계약서 문구를 써요.' : '계약서 문구: 표준서식');
+  }
+
+  function rememberDefaults(f) {
+    if (!f.saveDefaults) return;
+    var st = siteOf(f.place);
+    if (!st) { st = { name: f.place, address: f.siteAddress || '', start: '', end: '', template: '', defaults: null }; A.data.sites.push(st); }
+    var d = {}; Object.keys(fields).forEach(function (k) { if (k !== 'place' && k !== 'startDate' && k !== 'endDate') d[k] = f[k]; });
+    st.defaults = d;
+  }
+
+  function projects() {
+    var map = {};
+    A.data.sites.forEach(function (x) { map[x.name] = { name: x.name, address: x.address, start: x.start, end: x.end, own: !!(x.start || x.end), contracts: [] }; });
+    A.data.contracts.forEach(function (c) {
+      var k = c.terms.place || '(현장 미기재)';
+      if (!map[k]) map[k] = { name: k, address: '', start: '', end: '', own: false, contracts: [] };
+      map[k].contracts.push(c);
+    });
+    return Object.keys(map).map(function (k) {
+      var p = map[k];
+      var cs = p.contracts.map(function (c) { return c.terms.startDate; }).filter(Boolean).sort();
+      var ce = p.contracts.map(function (c) { return c.terms.endDate; }).filter(Boolean).sort();
+      p.from = p.start || cs[0] || ''; p.to = p.end || ce[ce.length - 1] || '';
+      p.signed = p.contracts.filter(function (c) { return c.status === '서명 완료'; }).length;
+      return p;
+    }).sort(function (a, b) { return (b.from || '0') < (a.from || '0') ? -1 : (b.from || '0') > (a.from || '0') ? 1 : a.name.localeCompare(b.name); });
+  }
+  function period(p) { return (p.from || '?') + ' ~ ' + (p.to || '진행 중'); }
+
+  function renderSites() {
+    var sl = $('siteList'); if (!sl) return; sl.innerHTML = '';
+    var q = $('qText').value.trim(), mo = $('qMonth').value;
+    var list = projects().filter(function (p) {
+      if (q && p.name.indexOf(q) < 0 && (p.address || '').indexOf(q) < 0) return false;
+      if (mo) {
+        var mStart = mo + '-01', mEnd = mo + '-31';
+        if ((p.from && p.from > mEnd) || (p.to && p.to < mStart) || (!p.from && !p.to)) return false;
+      }
+      return true;
+    });
+    if (!list.length) { sl.innerHTML = '<p class="muted">찾는 공사가 없어요.</p>'; return; }
+    list.forEach(function (p) {
+      var d = document.createElement('div'); d.className = 'item'; d.style.cursor = 'pointer';
+      var t = document.createElement('div'); t.className = 'top';
+      var n = document.createElement('span'); n.textContent = p.name;
+      var b = document.createElement('span'); b.className = 'badge ok'; b.textContent = '서명 ' + p.signed + '/' + p.contracts.length;
+      t.appendChild(n); t.appendChild(b); d.appendChild(t);
+      var m = document.createElement('div'); m.className = 'muted'; m.textContent = period(p) + (p.address ? ' · ' + p.address : ''); d.appendChild(m);
+      d.onclick = function () { openProject(p.name); };
+      sl.appendChild(d);
+    });
+  }
+
+  function contractItem(c, showPlace) {
+    var d = document.createElement('div'); d.className = 'item';
+    var top = document.createElement('div'); top.className = 'top';
+    var name = document.createElement('span'); name.textContent = (c.worker || '서명 전') + (showPlace ? ' · ' + (c.terms.place || '') : '');
+    var badge = document.createElement('span'); badge.className = 'badge' + (c.status === '서명 완료' ? ' ok' : ''); badge.textContent = c.status;
+    top.appendChild(name); top.appendChild(badge); d.appendChild(top);
+    var m = document.createElement('div'); m.className = 'muted';
+    m.textContent = c.terms.startDate + ' ~ ' + c.terms.endDate + ' · ' + (c.terms.job || '') + (c.signedAt ? ' · 서명 ' + c.signedAt : '');
+    d.appendChild(m);
+    var acts = document.createElement('div'); acts.className = 'acts';
+    if (c.status === '서명 대기' && c.link) {
+      var cp = document.createElement('button'); cp.type = 'button'; cp.textContent = '링크 공유';
+      cp.onclick = function () { shareLink(c.link); }; acts.appendChild(cp);
+    }
+    if (c.pdfUrl && c.id) {
+      var pdf = document.createElement('button'); pdf.type = 'button'; pdf.textContent = '서명본 PDF 열기';
+      pdf.onclick = function () { openPdf(c.id, pdf); }; acts.appendChild(pdf);
+    }
+    if (c.status === '서명 대기' && c.id) {
+      var ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '내용 수정';
+      ed.onclick = function () { fillForm(c.terms, true); setEdit(c); showTab('tNew'); };
+      acts.appendChild(ed);
+    }
+    var again = document.createElement('button'); again.type = 'button'; again.textContent = '이 조건으로 새 계약';
+    again.onclick = function () { fillForm(c.terms, false); showTab('tNew'); };
+    acts.appendChild(again);
+    d.appendChild(acts);
+    return d;
+  }
+
+  function openProject(name) {
+    var p = projects().filter(function (x) { return x.name === name; })[0];
+    if (!p) return;
+    A.current = p.name;
+    $('dName').textContent = p.name;
+    $('dMeta').textContent = '기간 ' + period(p) + (p.address ? ' · ' + p.address : '') + (p.own ? '' : ' (계약서 날짜 기준)');
+    $('dAddr').value = p.address || ''; $('dStart').value = p.start || ''; $('dEnd').value = p.end || ''; $('dErr').textContent = '';
+    $('dCount').textContent = p.contracts.length + '건';
+    var st = siteOf(p.name);
+    $('tplText').value = (st && st.template) || A.data.defaultTemplate;
+    $('tplState').textContent = st && st.template ? '지금: 이 공사용으로 고친 문구' : '지금: 표준서식 문구';
+    $('tplErr').textContent = '';
+    var box = $('dList'); box.innerHTML = '';
+    if (!p.contracts.length) box.innerHTML = '<p class="muted">아직 이 공사로 만든 계약이 없어요.</p>';
+    p.contracts.forEach(function (c) { box.appendChild(contractItem(c, false)); });
+    $('siteBrowse').classList.add('hidden'); $('siteDetail').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  function fillForm(t, keepDates) {
+    t = t || {};
+    $('nSaveDefaults').checked = false;
+    Object.keys(fields).forEach(function (k) { if (k !== 'place') $(fields[k]).value = t[k] || ''; });
+    if (!keepDates || !t.startDate) { $('nStart').value = today(); $('nEnd').value = today(); }
+    if (!$('nWageType').value) $('nWageType').value = '일급';
+    if (!$('nPayMethod').value) $('nPayMethod').value = '계좌';
+    fillSites(t.place);
+    $('nErr').textContent = '';
+    $('newForm').classList.remove('hidden'); $('newDone').classList.add('hidden');
+    setEdit(null);
+  }
+  function setEdit(c) {
+    A.editId = c ? c.id : null;
+    $('editBanner').classList.toggle('hidden', !c);
+    $('editBanner').textContent = c ? '서명 전 계약서를 고치는 중이에요. 저장해도 링크는 그대로이고, 근로자가 링크를 다시 열면 바뀐 내용이 보여요.' : '';
+    $('nSave').textContent = c ? '수정 내용 저장' : '저장하고 근로자 링크 만들기';
+  }
+
+  function showTab(id) {
+    document.querySelectorAll('#admin .tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === id); });
+    document.querySelectorAll('#admin .tab').forEach(function (t) { t.classList.toggle('hidden', t.id !== id); });
+    if (id === 'tSign' && !A.pad) {
+      A.pad = makePad($('pad2'), $('padPh2'));
+      $('clearBtn2').onclick = function () { A.pad.clear(); };
+    }
+    window.scrollTo(0, 0);
+  }
+
+  function renderList() {
+    var box = $('listBox'); box.innerHTML = '';
+    var w = $('fWorker').value.trim(), pl = $('fPlace').value.trim(), from = $('fFrom').value, to = $('fTo').value;
+    var basis = $('fBasis').value, st = $('fStatus').value;
+    var filtering = !!(w || pl || from || to || st);
+    var list = A.data.contracts.filter(function (c) {
+      if (w && (c.worker || '').indexOf(w) < 0) return false;
+      if (pl && (c.terms.place || '').indexOf(pl) < 0) return false;
+      if (st && c.status !== st) return false;
+      if (from || to) {
+        var s0, e0;
+        if (basis === 'signed') { s0 = e0 = (c.signedAt || '').slice(0, 10); if (!s0) return false; }
+        else { s0 = c.terms.startDate; e0 = c.terms.endDate || s0; }
+        if (from && e0 < from) return false;
+        if (to && s0 > to) return false;
+      }
+      return true;
+    });
+    var shown = filtering ? list : list.slice(0, 40);
+    $('fCount').textContent = filtering ? '찾은 계약 ' + list.length + '건' :
+      (list.length > 40 ? '최근 40건이에요. 조건을 넣으면 지난 계약도 모두 찾아요.' : '전체 ' + list.length + '건');
+    if (!shown.length) { box.innerHTML = '<p class="muted">조건에 맞는 계약이 없어요.</p>'; return; }
+    shown.forEach(function (c) { box.appendChild(contractItem(c, true)); });
+  }
+
+  function savePdf(base64, name) {
+    var bin = atob(base64), arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([arr], { type: 'application/pdf' }));
+    var a = document.createElement('a'); a.href = url; a.download = name || 'contract.pdf'; a.target = '_blank';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+  function openPdf(id, btn) {
+    var label = btn.textContent; btn.disabled = true; btn.textContent = 'PDF 불러오는 중…';
+    google.script.run.withSuccessHandler(function (r) {
+      btn.disabled = false; btn.textContent = label; savePdf(r.pdfBase64, r.fileName);
+    }).withFailureHandler(function (er) {
+      btn.disabled = false; btn.textContent = label; alert(er.message || 'PDF를 열지 못했어요.');
+    }).adminGetPdf(params.key, id);
+  }
+
+  function copyText(text) {
+    var done = function () { alert('링크를 복사했어요. 문자나 카카오톡에 붙여 넣어 보내세요.'); };
+    try {
+      var ta = document.createElement('textarea'); ta.value = text; ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta);
+      ta.select(); ta.setSelectionRange(0, text.length);
+      var ok = document.execCommand('copy'); ta.remove();
+      if (ok) { done(); return; }
+    } catch (e) { }
+    window.prompt('아래 링크를 길게 눌러 복사해 주세요.', text);
+  }
+  function shareLink(link) {
+    var text = '근로계약서 서명 링크입니다. 열어서 내용을 확인하고 서명해 주세요.';
+    if (navigator.share) {
+      navigator.share({ title: '근로계약서 서명', text: text, url: link }).catch(function (e) {
+        if (e && e.name !== 'AbortError') copyText(link);
+      });
+    } else { copyText(link); }
+  }
+
+  function startAdmin() {
+    google.script.run.withSuccessHandler(function (r) {
+      A.data = r;
+      $('aCompany').textContent = (r.company.name || '사업주') + ' 계약 관리';
+      $('ownerInfo').textContent = r.hasSignature
+        ? '등록된 대표자 서명이 있어요. 새로 등록하면 앞으로 만드는 계약서부터 바뀝니다.'
+        : '여기서 등록한 서명이 모든 계약서의 사업주 서명란에 들어갑니다.';
+      if (!r.hasWebAppUrl) $('nErr').textContent = '설정 시트에 "웹앱 주소"를 먼저 넣어야 링크를 만들 수 있어요.';
+      document.querySelectorAll('#admin .tabs button').forEach(function (b) {
+        b.onclick = function () { showTab(b.getAttribute('data-tab')); };
+      });
+      fillForm(r.lastTerms, false);
+      if (!r.hasWebAppUrl) $('nErr').textContent = '설정 시트에 "웹앱 주소"를 먼저 넣어야 링크를 만들 수 있어요.';
+      renderList();
+      show('admin');
+    }).withFailureHandler(function (er) { message(er.message); }).adminLoad(params.key);
+
+    $('nPlace').onchange = function () {
+      $('newSiteBox').classList.toggle('hidden', this.value !== NEW_SITE);
+      var st = siteOf(this.value);
+      if (st && st.defaults && !A.editId) {
+        Object.keys(st.defaults).forEach(function (k) { if (fields[k] && k !== 'place') $(fields[k]).value = st.defaults[k] || ''; });
+      }
+      tplNote();
+    };
+
+    $('newForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var f = {};
+      Object.keys(fields).forEach(function (k) { f[k] = $(fields[k]).value.trim(); });
+      f.saveDefaults = $('nSaveDefaults').checked;
+      if (f.place === NEW_SITE) {
+        f.place = $('nSiteName').value.trim(); f.siteAddress = $('nSiteAddr').value.trim(); f.saveSite = $('nSaveSite').checked;
+        if (!f.place) { $('nErr').textContent = '새 현장명을 적어 주세요.'; return; }
+      }
+      var btn = $('nSave'); btn.disabled = true; btn.textContent = '저장하는 중이에요…';
+      if (A.editId) {
+        var editId = A.editId;
+        google.script.run.withSuccessHandler(function () {
+          btn.disabled = false;
+          A.data.contracts.forEach(function (c) { if (c.id === editId) { Object.keys(fields).forEach(function (k) { c.terms[k] = f[k]; }); } });
+          if (f.saveSite && !A.data.sites.some(function (x) { return x.name === f.place; })) A.data.sites.push({ name: f.place, address: f.siteAddress || '', start: '', end: '', template: '', defaults: null });
+          rememberDefaults(f); setEdit(null); renderList(); renderSites();
+          alert('수정했어요. 같은 링크를 근로자가 다시 열면 바뀐 내용이 보여요.');
+          showTab('tList');
+        }).withFailureHandler(function (er) {
+          btn.disabled = false; btn.textContent = '수정 내용 저장'; $('nErr').textContent = er.message;
+        }).adminUpdateContract(params.key, editId, f);
+        return;
+      }
+      google.script.run.withSuccessHandler(function (r) {
+        btn.disabled = false; btn.textContent = '저장하고 근로자 링크 만들기';
+        A.lastLink = r.link;
+        $('newLink').textContent = r.link;
+        $('newSms').href = 'sms:?&body=' + encodeURIComponent('근로계약서 서명 링크입니다. 열어서 확인 후 서명해 주세요.\n' + r.link);
+        $('newForm').classList.add('hidden'); $('newDone').classList.remove('hidden');
+        var t = {}; Object.keys(fields).forEach(function (k) { t[k] = f[k]; });
+        A.data.contracts.unshift({ id: r.id, status: '서명 대기', link: r.link, worker: '', signedAt: '', pdfUrl: '', terms: t });
+        if (f.saveSite && !A.data.sites.some(function (x) { return x.name === f.place; })) A.data.sites.push({ name: f.place, address: f.siteAddress || '', start: '', end: '', template: '', defaults: null });
+        A.data.lastTerms = t;
+        rememberDefaults(f);
+        renderList(); renderSites();
+        window.scrollTo(0, 0);
+      }).withFailureHandler(function (er) {
+        btn.disabled = false; btn.textContent = '저장하고 근로자 링크 만들기';
+        $('nErr').textContent = er.message;
+      }).adminCreateContract(params.key, f);
+    });
+    $('newShare').onclick = function () { shareLink(A.lastLink); };
+    $('newCopy').onclick = function () { copyText(A.lastLink); };
+    $('newAgain').onclick = function () { fillForm(A.data.lastTerms, true); };
+
+    $('sAdd').onclick = function () {
+      var n = $('sName').value.trim(), ad = $('sAddr').value.trim();
+      if (!n) { $('sErr').textContent = '공사(현장)명을 적어 주세요.'; return; }
+      this.disabled = true; var b = this;
+      google.script.run.withSuccessHandler(function (r) {
+        b.disabled = false; $('sName').value = ''; $('sAddr').value = ''; $('sStart').value = ''; $('sEnd').value = ''; $('sErr').textContent = '';
+        A.data.sites = r.sites; fillSites($('nPlace').value === NEW_SITE ? n : $('nPlace').value);
+      }).withFailureHandler(function (er) { b.disabled = false; $('sErr').textContent = er.message; })
+        .adminAddSite(params.key, n, ad, $('sStart').value, $('sEnd').value);
+    };
+    ['fWorker', 'fPlace'].forEach(function (id) { $(id).oninput = renderList; });
+    ['fFrom', 'fTo', 'fBasis', 'fStatus'].forEach(function (id) { $(id).onchange = renderList; });
+    $('fReset').onclick = function () { ['fWorker', 'fPlace', 'fFrom', 'fTo', 'fStatus'].forEach(function (id) { $(id).value = ''; }); $('fBasis').value = 'work'; renderList(); };
+    $('qText').oninput = renderSites;
+    $('qMonth').onchange = renderSites;
+    $('sBack').onclick = function () { $('siteDetail').classList.add('hidden'); $('siteBrowse').classList.remove('hidden'); renderSites(); };
+    $('dNew').onclick = function () {
+      var p = projects().filter(function (x) { return x.name === A.current; })[0];
+      var st = siteOf(A.current);
+      var base = (st && st.defaults) ? st.defaults : (p && p.contracts[0]) ? p.contracts[0].terms : (A.data.lastTerms || {});
+      var t = {}; Object.keys(base).forEach(function (k) { t[k] = base[k]; }); t.place = A.current;
+      if (!A.data.sites.some(function (x) { return x.name === A.current; })) A.data.sites.push({ name: A.current, address: '', start: '', end: '', template: '', defaults: null });
+      fillForm(t, false); showTab('tNew');
+    };
+    $('tplReset').onclick = function () {
+      if (confirm('표준서식 문구로 되돌릴까요? 저장을 눌러야 적용돼요.')) $('tplText').value = A.data.defaultTemplate;
+    };
+    $('tplSave').onclick = function () {
+      var text = $('tplText').value;
+      var miss = ['{근로자성명}', '{계약시작일}', '{근무장소}', '{임금액}'].filter(function (k) { return text.indexOf(k) < 0; });
+      if (miss.length && !confirm('다음 칸이 문구에 없어요: ' + miss.join(', ') + '\n그래도 저장할까요?')) return;
+      var b = this; b.disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        b.disabled = false; A.data.sites = r.sites; fillSites($('nPlace').value); openProject(A.current);
+        alert('저장했어요. 앞으로 이 공사로 만드는 링크부터 이 문구가 들어가요.');
+      }).withFailureHandler(function (er) { b.disabled = false; $('tplErr').textContent = er.message; })
+        .adminSaveSiteTemplate(params.key, A.current, text);
+    };
+    $('dSave').onclick = function () {
+      var b = this; b.disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        b.disabled = false; A.data.sites = r.sites; fillSites($('nPlace').value); openProject(A.current);
+      }).withFailureHandler(function (er) { b.disabled = false; $('dErr').textContent = er.message; })
+        .adminUpdateSite(params.key, A.current, $('dAddr').value.trim(), $('dStart').value, $('dEnd').value);
+    };
+
+    $('ownerSave').onclick = function () {
+      if (!A.pad || A.pad.isEmpty()) { $('err2').textContent = '서명을 해 주세요.'; return; }
+      var b = this; b.disabled = true;
+      google.script.run
+        .withSuccessHandler(function () { b.disabled = false; A.pad.clear(); $('err2').textContent = ''; $('ownerInfo').textContent = '대표자 서명을 등록했어요. 앞으로 만드는 계약서에 들어갑니다.'; })
+        .withFailureHandler(function (er) { b.disabled = false; $('err2').textContent = er.message; })
+        .saveOwnerSignature(params.key, A.pad.toPng());
+    };
+  }
+
+  /* ---------- 시작 ---------- */
+  var mA = /^([A-Za-z0-9_-]{20,150})\.([a-f0-9]{32})$/.exec((new URLSearchParams(location.search).get('a') || '').trim());
+  if (!mA) { message('사업주 화면 링크가 올바르지 않아요. 시트의 [근로계약 > 사업주 전용 화면 링크 보기]에서 주소를 다시 받아 주세요.'); return; }
+  API_URL = 'https://script.google.com/macros/s/' + mA[1] + '/exec';
+  params.key = mA[2];
+  startAdmin();
+})();
+</script>
+</body>
+</html>
