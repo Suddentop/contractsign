@@ -14,15 +14,26 @@
   .card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 16px; margin-bottom:14px; }
   h1 { font-size:20px; text-align:center; margin:4px 0 14px; padding:10px; border:2px solid var(--ink); }
   h2 { font-size:17px; margin:0 0 10px; }
-  .doc p { margin:2px 0; font-size:15px; word-break:keep-all; }
-  .doc p.h { font-weight:700; margin-top:10px; }
-  .doc p.i { padding-left:14px; color:#2b3242; }
-  .doc .tw { overflow-x:auto; margin:6px 0 8px; }
-  .doc table { border-collapse:collapse; width:100%; font-size:13px; }
-  .doc th, .doc td { border:1px solid #c9cfda; padding:4px 5px; text-align:center; word-break:keep-all; }
-  .doc th { background:#f2f4f8; font-weight:600; }
-  .doc table.party td:nth-child(odd) { background:#f7f8fb; font-weight:600; white-space:nowrap; }
-  .sign-block { margin-top:16px; padding-top:12px; border-top:1px dashed var(--line); font-size:15px; }
+  .doc { color:#1a1d23; padding:22px 18px; }
+  .doc h1 { font-size:21px; letter-spacing:.04em; border:0; padding:0 0 12px; margin:2px 0 16px; border-bottom:1.5px solid #1a1d23; }
+  .doc p { margin:3px 0; font-size:14.5px; line-height:1.7; word-break:keep-all; }
+  .doc p.h { font-weight:700; font-size:15px; margin:18px 0 5px; }
+  .doc p.cl { padding-left:2.1em; text-indent:-2.1em; margin-top:5px; }
+  .doc p.cont { padding-left:2.1em; }
+  .doc p.i { padding-left:.8em; color:#3b4049; font-size:13.5px; }
+  .doc .tw { overflow-x:auto; margin:10px 0 12px; -webkit-overflow-scrolling:touch; }
+  .doc table { border:2px solid #1a1d23; border-collapse:collapse; width:100%; table-layout:fixed; font-size:13px; line-height:1.45; font-variant-numeric:tabular-nums; }
+  .doc table.work { min-width:560px; }
+  .doc table.party { min-width:500px; }
+  .doc th, .doc td { border:1px solid #6b7079; padding:6px 7px; word-break:keep-all; overflow-wrap:anywhere; vertical-align:middle; }
+  .doc th { background:#e9ecf1; font-weight:700; text-align:center; }
+  .doc td.lb { background:#f4f5f7; font-weight:600; }
+  .doc td.b { font-weight:700; }
+  .doc .sdate { text-align:center; font-size:15px; margin:22px 0 12px; letter-spacing:.06em; }
+  .doc table.signt { min-width:0; }
+  .doc table.signt td { vertical-align:top; padding:10px; font-size:13.5px; line-height:1.7; }
+  .doc .mk { display:flex; align-items:center; justify-content:flex-end; gap:6px; color:#6b7280; margin-top:6px; min-height:36px; }
+  .sign-block { margin-top:0; }
   label { display:block; font-weight:600; font-size:15px; margin:12px 0 6px; }
   .hint { font-weight:400; color:var(--sub); font-size:13px; }
   input[type=text], input[type=tel], input[type=email], input[type=password] {
@@ -92,9 +103,20 @@
       <h1 id="title"></h1>
       <div id="lines"></div>
       <div class="sign-block">
-        <div id="cRow1"><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
-        <div id="cRow2">주 소 : <span id="cAddr"></span></div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="cCeoLbl">대 표 자 : </span><span id="cCeo"></span> <span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
+        <p class="sdate" id="sDate"></p>
+        <table class="signt"><colgroup><col style="width:50%"><col style="width:50%"></colgroup>
+          <tr><th>사용자 (갑)</th><th>근로자 (을)</th></tr>
+          <tr><td>
+            <div>사업체명 : <span id="cName"></span></div>
+            <div id="cRow1">전화 : <span id="cPhone"></span></div>
+            <div id="cRow2">주소 : <span id="cAddr"></span></div>
+            <div><span id="cCeoLbl">대표자 : </span><span id="cCeo"></span></div>
+            <div class="mk"><span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
+          </td><td>
+            <div>성명 : <span id="wSignName"></span></div>
+            <div class="mk"><span>(서명)</span><span style="font-size:12.5px">아래 서명 칸에서 해 주세요</span></div>
+          </td></tr>
+        </table>
       </div>
     </div>
 
@@ -552,22 +574,27 @@ var google = { script: { run: makeRunner_(null, null) } };
     res.lines.forEach(function (l) {
       if (l.table) {
         var wrap = document.createElement('div'); wrap.className = 'tw';
-        var tb = document.createElement('table'); if (l.table.cls) tb.className = l.table.cls;
-        if (l.table.head) {
-          var hr = document.createElement('tr');
-          l.table.head.forEach(function (x) { var th = document.createElement('th'); th.textContent = x; hr.appendChild(th); });
-          tb.appendChild(hr);
-        }
+        var tb = document.createElement('table'); tb.className = l.table.kind || l.table.cls || '';
+        var ws = l.table.widths || [], tot = ws.reduce(function (a, b) { return a + b; }, 0);
+        if (tot) { var cg = document.createElement('colgroup'); ws.forEach(function (x) { var col = document.createElement('col'); col.style.width = (x / tot * 100).toFixed(2) + '%'; cg.appendChild(col); }); tb.appendChild(cg); }
+        var ALN = { l: 'left', c: 'center', r: 'right' };
         (l.table.rows || []).forEach(function (r) {
           var tr = document.createElement('tr');
-          r.forEach(function (x) { var td = document.createElement('td'); td.textContent = x == null ? '' : x; tr.appendChild(td); });
+          r.forEach(function (x, ci) {
+            var o = x && typeof x === 'object' ? x : { t: x };
+            var td = document.createElement(o.head ? 'th' : 'td');
+            td.textContent = o.t == null ? '' : o.t;
+            if (o.label) td.className = 'lb'; else if (o.bold) td.className = 'b';
+            if (!o.head) td.style.textAlign = o.label ? ((l.table.kind === 'party' && ci === 0) ? 'center' : 'left') : (ALN[(l.table.align || [])[ci]] || 'left');
+            tr.appendChild(td);
+          });
           tb.appendChild(tr);
         });
         wrap.appendChild(tb); box.appendChild(wrap); return;
       }
       var p = document.createElement('p');
       p.textContent = l.h || l.p;
-      if (l.h) p.className = 'h'; else if (/^[-※·]/.test(l.p)) p.className = 'i';
+      if (l.h) p.className = 'h'; else if (l.cls) p.className = l.cls; else if (/^[-※·]/.test(l.p)) p.className = 'i';
       box.appendChild(p);
     });
     var c = res.company || {};
@@ -575,7 +602,10 @@ var google = { script: { run: makeRunner_(null, null) } };
     $('cAddr').textContent = c.address || ''; $('cCeo').textContent = c.ceo || '';
     var custom = res.kind === 'custom';
     $('cRow1').classList.toggle('hidden', custom); $('cRow2').classList.toggle('hidden', custom);
-    $('cCeoLbl').textContent = custom ? '사용자(甲) : ' : '대 표 자 : ';
+    $('cCeoLbl').textContent = '대표자 : ';
+    $('wSignName').textContent = (res.worker && res.worker.name) || '';
+    if (!res.worker && $('name')) $('name').addEventListener('input', function () { $('wSignName').textContent = this.value.trim(); });
+    var nd = new Date(); $('sDate').textContent = nd.getFullYear() + '년 ' + (nd.getMonth() + 1) + '월 ' + nd.getDate() + '일';
     $('cMarkLbl').textContent = custom ? '(인)' : '(서명)';
     var mk = res.ownerMark, mbox = $('cMark'); mbox.innerHTML = '';
     if (mk && /^data:image\/png;base64,/.test(mk.src)) {
