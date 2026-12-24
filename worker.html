@@ -17,6 +17,11 @@
   .doc p { margin:2px 0; font-size:15px; word-break:keep-all; }
   .doc p.h { font-weight:700; margin-top:10px; }
   .doc p.i { padding-left:14px; color:#2b3242; }
+  .doc .tw { overflow-x:auto; margin:6px 0 8px; }
+  .doc table { border-collapse:collapse; width:100%; font-size:13px; }
+  .doc th, .doc td { border:1px solid #c9cfda; padding:4px 5px; text-align:center; word-break:keep-all; }
+  .doc th { background:#f2f4f8; font-weight:600; }
+  .doc table.party td:nth-child(odd) { background:#f7f8fb; font-weight:600; white-space:nowrap; }
   .sign-block { margin-top:16px; padding-top:12px; border-top:1px dashed var(--line); font-size:15px; }
   label { display:block; font-weight:600; font-size:15px; margin:12px 0 6px; }
   .hint { font-weight:400; color:var(--sub); font-size:13px; }
@@ -80,9 +85,9 @@
       <h1 id="title"></h1>
       <div id="lines"></div>
       <div class="sign-block">
-        <div><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
-        <div>주 소 : <span id="cAddr"></span></div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">대 표 자 : <span id="cCeo"></span> <span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
+        <div id="cRow1"><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
+        <div id="cRow2">주 소 : <span id="cAddr"></span></div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="cCeoLbl">대 표 자 : </span><span id="cCeo"></span> <span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
       </div>
     </div>
 
@@ -151,6 +156,28 @@ var API_URL = '';
 
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  function fmtPhone(v) {
+    var d = String(v || '').replace(/\D/g, '');
+    if (/^02/.test(d)) {
+      d = d.slice(0, 10);
+      if (d.length < 3) return d;
+      if (d.length < 6) return d.slice(0, 2) + '-' + d.slice(2);
+      if (d.length < 10) return d.slice(0, 2) + '-' + d.slice(2, 5) + '-' + d.slice(5);
+      return d.slice(0, 2) + '-' + d.slice(2, 6) + '-' + d.slice(6);
+    }
+    if (/^1[5-9]/.test(d) && d.length <= 8) return d.length > 4 ? d.slice(0, 4) + '-' + d.slice(4) : d;
+    d = d.slice(0, 11);
+    if (d.length < 4) return d;
+    if (d.length < 7) return d.slice(0, 3) + '-' + d.slice(3);
+    if (d.length < 11) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+    return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+  }
+  function bindPhone(el) {
+    if (!el || el.getAttribute('data-ph')) return;
+    el.setAttribute('data-ph', '1'); el.setAttribute('maxlength', '13');
+    el.addEventListener('input', function () { var v = fmtPhone(el.value); if (v !== el.value) el.value = v; });
+  }
+  bindPhone($('phone'));
   var params = {};
   var pdfData = null, pdfName = 'contract.pdf';
 
@@ -237,6 +264,21 @@ var API_URL = '';
     $('title').textContent = res.title || '근로계약서';
     var box = $('lines'); box.innerHTML = '';
     res.lines.forEach(function (l) {
+      if (l.table) {
+        var wrap = document.createElement('div'); wrap.className = 'tw';
+        var tb = document.createElement('table'); if (l.table.cls) tb.className = l.table.cls;
+        if (l.table.head) {
+          var hr = document.createElement('tr');
+          l.table.head.forEach(function (x) { var th = document.createElement('th'); th.textContent = x; hr.appendChild(th); });
+          tb.appendChild(hr);
+        }
+        (l.table.rows || []).forEach(function (r) {
+          var tr = document.createElement('tr');
+          r.forEach(function (x) { var td = document.createElement('td'); td.textContent = x == null ? '' : x; tr.appendChild(td); });
+          tb.appendChild(tr);
+        });
+        wrap.appendChild(tb); box.appendChild(wrap); return;
+      }
       var p = document.createElement('p');
       p.textContent = l.h || l.p;
       if (l.h) p.className = 'h'; else if (/^[-※·]/.test(l.p)) p.className = 'i';
@@ -245,6 +287,10 @@ var API_URL = '';
     var c = res.company || {};
     $('cName').textContent = c.name || ''; $('cPhone').textContent = c.phone || '';
     $('cAddr').textContent = c.address || ''; $('cCeo').textContent = c.ceo || '';
+    var custom = res.kind === 'custom';
+    $('cRow1').classList.toggle('hidden', custom); $('cRow2').classList.toggle('hidden', custom);
+    $('cCeoLbl').textContent = custom ? '사용자(甲) : ' : '대 표 자 : ';
+    $('cMarkLbl').textContent = custom ? '(인)' : '(서명)';
     var mk = res.ownerMark, mbox = $('cMark'); mbox.innerHTML = '';
     if (mk && /^data:image\/png;base64,/.test(mk.src)) {
       var im = document.createElement('img'); im.src = mk.src; im.alt = mk.kind === 'seal' ? '사업주 인장' : '사업주 서명';

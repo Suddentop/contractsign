@@ -17,6 +17,11 @@
   .doc p { margin:2px 0; font-size:15px; word-break:keep-all; }
   .doc p.h { font-weight:700; margin-top:10px; }
   .doc p.i { padding-left:14px; color:#2b3242; }
+  .doc .tw { overflow-x:auto; margin:6px 0 8px; }
+  .doc table { border-collapse:collapse; width:100%; font-size:13px; }
+  .doc th, .doc td { border:1px solid #c9cfda; padding:4px 5px; text-align:center; word-break:keep-all; }
+  .doc th { background:#f2f4f8; font-weight:600; }
+  .doc table.party td:nth-child(odd) { background:#f7f8fb; font-weight:600; white-space:nowrap; }
   .sign-block { margin-top:16px; padding-top:12px; border-top:1px dashed var(--line); font-size:15px; }
   label { display:block; font-weight:600; font-size:15px; margin:12px 0 6px; }
   .hint { font-weight:400; color:var(--sub); font-size:13px; }
@@ -59,6 +64,10 @@
   .item .acts button, .item .acts a { font-size:14px; padding:9px 12px; border-radius:10px; background:#eef1f7; color:var(--ink); text-decoration:none; }
   .linkbox { word-break:break-all; background:var(--bg); padding:10px; border-radius:10px; font-size:14px; margin:10px 0; }
   .ok-msg { color:#1f6b33; font-weight:600; }
+  .rowed { border:1px solid var(--line); border-radius:10px; padding:8px; margin:6px 0; }
+  .rowed .g { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+  .rowed input { margin-top:2px; }
+  .rowed .del { float:right; padding:4px 8px; font-size:13px; }
   .pick { max-height:260px; overflow-y:auto; border:1px solid var(--line); border-radius:10px; padding:4px 10px; margin-top:6px; }
   .pick label { display:flex; gap:10px; align-items:center; font-weight:400; margin:8px 0; }
   .pick input { width:20px; height:20px; flex:none; }
@@ -83,9 +92,9 @@
       <h1 id="title"></h1>
       <div id="lines"></div>
       <div class="sign-block">
-        <div><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
-        <div>주 소 : <span id="cAddr"></span></div>
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">대 표 자 : <span id="cCeo"></span> <span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
+        <div id="cRow1"><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
+        <div id="cRow2">주 소 : <span id="cAddr"></span></div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span id="cCeoLbl">대 표 자 : </span><span id="cCeo"></span> <span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
       </div>
     </div>
 
@@ -151,6 +160,7 @@
         <button type="button" data-tab="tList">계약 찾기</button>
         <button type="button" data-tab="tSites">공사별 보기</button>
         <button type="button" data-tab="tEmp">직원</button>
+        <button type="button" data-tab="tForms">양식</button>
         <button type="button" data-tab="tSign">인장·서명</button>
       </div>
 
@@ -158,6 +168,8 @@
       <div id="tNew" class="tab">
         <form id="newForm" novalidate>
           <div id="editBanner" class="privacy hidden" style="margin-bottom:8px"></div>
+          <label for="nForm">계약서 양식</label>
+          <select id="nForm"></select>
           <label for="nPlace">근무 장소(현장)</label>
           <select id="nPlace"></select>
           <p class="muted" id="nTplNote" style="margin:6px 0 0"></p>
@@ -171,6 +183,20 @@
             <div><label for="nEnd">계약 종료일</label><input id="nEnd" type="date"></div>
           </div>
           <label for="nJob">업무 내용(직종)</label><input id="nJob" type="text" placeholder="예) 보통인부" maxlength="100">
+          <div id="customFields" class="hidden">
+            <div class="grid2">
+              <div><label for="cDays">근무일</label><input id="cDays" type="text" placeholder="월요일부터 토요일까지"></div>
+              <div><label for="cUnit">임금 형태</label><select id="cUnit"><option>월급</option><option>일급</option><option>시간급</option></select></div>
+            </div>
+            <label>근무표 <span class="hint">구분별로 한 줄씩</span></label>
+            <div id="cRows"></div>
+            <button type="button" class="ghost" id="cRowAdd" style="width:100%">근무표 줄 추가</button>
+            <label>임금 <span class="hint">항목별 시간과 금액. 합계는 자동으로 더해져요</span></label>
+            <div id="cWage"></div>
+            <button type="button" class="ghost" id="cWageAdd" style="width:100%">임금 항목 추가</button>
+            <p class="ok-msg" id="cWageSum" style="margin:8px 0 0"></p>
+          </div>
+          <div id="stdFields">
           <div class="grid2">
             <div><label for="nT1">시업 시각</label><input id="nT1" type="time"></div>
             <div><label for="nT2">종업 시각</label><input id="nT2" type="time"></div>
@@ -200,6 +226,7 @@
             <label for="nIns">사회보험 예외 사항 <span class="hint">없으면 비워 두세요</span></label><input id="nIns" type="text">
             <label for="nExtra">그 밖의 사항(추가)</label><textarea id="nExtra" maxlength="500"></textarea>
           </details>
+          </div>
           <div id="empPick">
             <label>근로자 선택 <span class="hint">여러 명 고르면 사람마다 링크가 따로 만들어져요</span></label>
             <input id="empSearch" type="text" placeholder="이름으로 찾기">
@@ -310,6 +337,38 @@
         </div>
       </div>
 
+      <!-- 양식 -->
+      <div id="tForms" class="tab hidden">
+        <p class="muted">새 계약을 만들 때 고를 계약서 양식이에요. 이미 만든 계약은 만들 때의 양식이 그대로 저장돼서 양식을 고쳐도 바뀌지 않아요.</p>
+        <div id="fList"></div>
+        <div id="fEdit" class="hidden">
+          <h2 id="fEditTitle">양식 고치기</h2>
+          <input type="hidden" id="fId"><input type="hidden" id="fKind">
+          <label for="fName">양식 이름</label><input id="fName" type="text" maxlength="60">
+          <label for="fTitle">계약서 제목</label><input id="fTitle" type="text" maxlength="80">
+          <label for="fText">계약서 문구 <span class="hint">한 줄이 한 조항이에요. 줄을 넣고 빼고 옮겨서 고치세요</span></label>
+          <textarea id="fText" style="min-height:320px;font-size:14px"></textarea>
+          <p class="muted" id="fHelp" style="font-size:13px"></p>
+          <div id="fCustom">
+            <h2 style="margin-top:14px">새 계약에 미리 채울 값</h2>
+            <div class="grid2">
+              <div><label for="fJob">업무 내용</label><input id="fJob" type="text" maxlength="100"></div>
+              <div><label for="fUnit">임금 형태</label><select id="fUnit"><option>월급</option><option>일급</option><option>시간급</option></select></div>
+            </div>
+            <label for="fDays">근무일</label><input id="fDays" type="text" maxlength="100">
+            <label>근무표</label><div id="fRows"></div>
+            <button type="button" class="ghost" id="fRowAdd" style="width:100%">근무표 줄 추가</button>
+            <label>임금 항목 <span class="hint">금액은 비워 두고 계약마다 넣어도 돼요</span></label><div id="fWage"></div>
+            <button type="button" class="ghost" id="fWageAdd" style="width:100%">임금 항목 추가</button>
+          </div>
+          <div class="err" id="fErr"></div>
+          <div class="row">
+            <button type="button" class="ghost" id="fCancel" style="flex:1">닫기</button>
+            <button type="button" class="primary" id="fSave" style="flex:1;margin-top:0">양식 저장</button>
+          </div>
+        </div>
+      </div>
+
       <!-- 직원 -->
       <div id="tEmp" class="tab hidden">
         <p class="muted">직원 정보를 미리 넣어 두면, 새 계약에서 골라 링크를 만들고 근로자는 확인 후 서명만 하면 돼요.</p>
@@ -396,6 +455,28 @@ var google = { script: { run: makeRunner_(null, null) } };
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
+  function fmtPhone(v) {
+    var d = String(v || '').replace(/\D/g, '');
+    if (/^02/.test(d)) {
+      d = d.slice(0, 10);
+      if (d.length < 3) return d;
+      if (d.length < 6) return d.slice(0, 2) + '-' + d.slice(2);
+      if (d.length < 10) return d.slice(0, 2) + '-' + d.slice(2, 5) + '-' + d.slice(5);
+      return d.slice(0, 2) + '-' + d.slice(2, 6) + '-' + d.slice(6);
+    }
+    if (/^1[5-9]/.test(d) && d.length <= 8) return d.length > 4 ? d.slice(0, 4) + '-' + d.slice(4) : d;
+    d = d.slice(0, 11);
+    if (d.length < 4) return d;
+    if (d.length < 7) return d.slice(0, 3) + '-' + d.slice(3);
+    if (d.length < 11) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+    return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+  }
+  function bindPhone(el) {
+    if (!el || el.getAttribute('data-ph')) return;
+    el.setAttribute('data-ph', '1'); el.setAttribute('maxlength', '13');
+    el.addEventListener('input', function () { var v = fmtPhone(el.value); if (v !== el.value) el.value = v; });
+  }
+  bindPhone($('phone'));
   var params = {};
   var pdfData = null, pdfName = 'contract.pdf';
 
@@ -469,6 +550,21 @@ var google = { script: { run: makeRunner_(null, null) } };
     $('title').textContent = res.title || '근로계약서';
     var box = $('lines'); box.innerHTML = '';
     res.lines.forEach(function (l) {
+      if (l.table) {
+        var wrap = document.createElement('div'); wrap.className = 'tw';
+        var tb = document.createElement('table'); if (l.table.cls) tb.className = l.table.cls;
+        if (l.table.head) {
+          var hr = document.createElement('tr');
+          l.table.head.forEach(function (x) { var th = document.createElement('th'); th.textContent = x; hr.appendChild(th); });
+          tb.appendChild(hr);
+        }
+        (l.table.rows || []).forEach(function (r) {
+          var tr = document.createElement('tr');
+          r.forEach(function (x) { var td = document.createElement('td'); td.textContent = x == null ? '' : x; tr.appendChild(td); });
+          tb.appendChild(tr);
+        });
+        wrap.appendChild(tb); box.appendChild(wrap); return;
+      }
       var p = document.createElement('p');
       p.textContent = l.h || l.p;
       if (l.h) p.className = 'h'; else if (/^[-※·]/.test(l.p)) p.className = 'i';
@@ -477,6 +573,10 @@ var google = { script: { run: makeRunner_(null, null) } };
     var c = res.company || {};
     $('cName').textContent = c.name || ''; $('cPhone').textContent = c.phone || '';
     $('cAddr').textContent = c.address || ''; $('cCeo').textContent = c.ceo || '';
+    var custom = res.kind === 'custom';
+    $('cRow1').classList.toggle('hidden', custom); $('cRow2').classList.toggle('hidden', custom);
+    $('cCeoLbl').textContent = custom ? '사용자(甲) : ' : '대 표 자 : ';
+    $('cMarkLbl').textContent = custom ? '(인)' : '(서명)';
     var mk = res.ownerMark, mbox = $('cMark'); mbox.innerHTML = '';
     if (mk && /^data:image\/png;base64,/.test(mk.src)) {
       var im = document.createElement('img'); im.src = mk.src; im.alt = mk.kind === 'seal' ? '사업주 인장' : '사업주 서명';
@@ -572,6 +672,7 @@ var google = { script: { run: makeRunner_(null, null) } };
     var st = siteOf(f.place);
     if (!st) { st = { name: f.place, address: f.siteAddress || '', start: '', end: '', template: '', defaults: null }; A.data.sites.push(st); }
     var d = {}; Object.keys(fields).forEach(function (k) { if (k !== 'place' && k !== 'startDate' && k !== 'endDate') d[k] = f[k]; });
+    d.formId = f.formId; d.workRows = f.workRows || []; d.wageItems = f.wageItems || [];
     st.defaults = d;
   }
 
@@ -685,6 +786,8 @@ var google = { script: { run: makeRunner_(null, null) } };
     if (!$('nWageType').value) $('nWageType').value = '일급';
     if (!$('nPayMethod').value) $('nPayMethod').value = '계좌';
     fillSites(t.place);
+    fillFormSelect(t.formId);
+    applyFormKind(t, false);
     $('nErr').textContent = '';
     $('newForm').classList.remove('hidden'); $('newDone').classList.add('hidden');
     setEdit(null);
@@ -827,6 +930,109 @@ var google = { script: { run: makeRunner_(null, null) } };
     } else { copyText(link); }
   }
 
+  /* ---------- 계약서 양식 ---------- */
+  var ROW_COLS = [{ k: 'day', l: '구분', ph: '월~금' }, { k: 'start', l: '시업', t: 'time' }, { k: 'end', l: '종업', t: 'time' },
+                  { k: 'brk', l: '휴게시간', ph: '12:00 ~ 13:00' }, { k: 'note', l: '비고', ph: '일요일 휴무' }];
+  var WAGE_COLS = [{ k: 'name', l: '항목', ph: '기본급' }, { k: 'hours', l: '시간(H)', t: 'number' }, { k: 'amount', l: '금액(원)', t: 'number' }];
+  function rowEditor(box, cols, rows, onChange) {
+    box.innerHTML = '';
+    var data = (rows || []).map(function (r) { var o = {}; cols.forEach(function (c) { o[c.k] = r[c.k] || ''; }); return o; });
+    function draw() {
+      box.innerHTML = '';
+      data.forEach(function (r, i) {
+        var d = document.createElement('div'); d.className = 'rowed';
+        var del = document.createElement('button'); del.type = 'button'; del.className = 'ghost del'; del.textContent = '빼기';
+        del.onclick = function () { data.splice(i, 1); draw(); if (onChange) onChange(); };
+        d.appendChild(del);
+        var g = document.createElement('div'); g.className = 'g';
+        cols.forEach(function (c) {
+          var w = document.createElement('div'); var lb = document.createElement('label'); lb.textContent = c.l; lb.style.marginTop = '0';
+          var inp = document.createElement('input'); inp.type = c.t || 'text'; if (c.t === 'number') inp.inputMode = 'numeric';
+          if (c.ph) inp.placeholder = c.ph; inp.value = r[c.k];
+          inp.oninput = function () { r[c.k] = inp.value; if (onChange) onChange(); };
+          w.appendChild(lb); w.appendChild(inp); g.appendChild(w);
+        });
+        d.appendChild(g); box.appendChild(d);
+      });
+    }
+    draw();
+    return { get: function () { return data.map(function (r) { var o = {}; cols.forEach(function (c) { o[c.k] = String(r[c.k] || '').trim(); }); return o; }); },
+             add: function () { var o = {}; cols.forEach(function (c) { o[c.k] = ''; }); data.push(o); draw(); } };
+  }
+  function formById(id) { return (A.data.forms || []).filter(function (f) { return f.id === id; })[0] || (A.data.forms || [])[0] || { id: 'std', kind: 'standard', defaults: {} }; }
+  function fillFormSelect(sel) {
+    var s = $('nForm'); s.innerHTML = '';
+    (A.data.forms || []).forEach(function (f) { var o = document.createElement('option'); o.value = f.id; o.textContent = f.name; s.appendChild(o); });
+    s.value = sel && formById(sel).id === sel ? sel : 'std';
+    if (!s.value && s.options.length) s.selectedIndex = 0;
+  }
+  function wageSum() {
+    var n = A.cWage ? A.cWage.get().reduce(function (a, x) { return a + (Number(String(x.amount).replace(/[^\d]/g, '')) || 0); }, 0) : 0;
+    $('cWageSum').textContent = '합계 ' + n.toLocaleString('ko-KR') + '원';
+  }
+  function applyFormKind(t, useDefaults) {
+    var f = formById($('nForm').value), custom = f.kind === 'custom';
+    $('customFields').classList.toggle('hidden', !custom); $('stdFields').classList.toggle('hidden', custom);
+    if (!custom) return;
+    var d = f.defaults || {};
+    t = t || {};
+    var rows = (t.workRows && t.workRows.length && !useDefaults) ? t.workRows : (d.workRows || []);
+    var items = (t.wageItems && t.wageItems.length && !useDefaults) ? t.wageItems : (d.wageItems || []);
+    A.cRows = rowEditor($('cRows'), ROW_COLS, rows.length ? rows : [{}]);
+    A.cWage = rowEditor($('cWage'), WAGE_COLS, items.length ? items : [{}], wageSum);
+    $('cDays').value = (!useDefaults && t.workDayNames) || d.workDayNames || '';
+    $('cUnit').value = (!useDefaults && t.wageType && ['월급', '일급', '시간급'].indexOf(t.wageType) >= 0 && t.wageType) || d.wageType || '월급';
+    if (useDefaults && d.job) $('nJob').value = d.job;
+    wageSum();
+  }
+  function collectCustom(f) {
+    var form = formById($('nForm').value);
+    f.formId = form.id;
+    if (form.kind !== 'custom') return;
+    f.workRows = A.cRows ? A.cRows.get() : []; f.wageItems = A.cWage ? A.cWage.get() : [];
+    f.workDayNames = $('cDays').value.trim(); f.wageType = $('cUnit').value;
+    ['startTime', 'endTime', 'payDay', 'payMethod', 'wage', 'dayHours', 'weekHours', 'breaks', 'workDays', 'weeklyHoliday', 'bonus', 'allowance', 'insuranceException'].forEach(function (k) { f[k] = ''; });
+  }
+  var FORM_HELP = '넣을 수 있는 칸: {사업체명} {대표자} {사업주소} {사업종류} {근로자성명} {계약기간} {계약시작일} {계약종료일} {근무일} {근무장소} {업무내용} {임금형태} {임금합계} {그밖의사항}. 표: [[당사자표]] [[근무표]] [[임금표]] 를 한 줄에 따로 적으면 그 자리에 표가 들어가요. "1." 처럼 숫자와 점으로 시작하는 줄은 굵은 제목이 돼요.';
+  function renderForms() {
+    var box = $('fList'); box.innerHTML = '';
+    (A.data.forms || []).forEach(function (f) {
+      var d = document.createElement('div'); d.className = 'item';
+      var top = document.createElement('div'); top.className = 'top';
+      var n = document.createElement('span'); n.textContent = f.name; top.appendChild(n);
+      var b = document.createElement('span'); b.className = 'badge'; b.textContent = f.kind === 'custom' ? '근무표·임금표형' : '표준형'; top.appendChild(b);
+      d.appendChild(top);
+      if (f.memo) { var m = document.createElement('div'); m.className = 'muted'; m.textContent = f.memo; d.appendChild(m); }
+      var acts = document.createElement('div'); acts.className = 'acts';
+      if (f.id !== 'std') { var ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '고치기'; ed.onclick = function () { openFormEdit(f, false); }; acts.appendChild(ed); }
+      var cp = document.createElement('button'); cp.type = 'button'; cp.textContent = '복제'; cp.onclick = function () { openFormEdit(f, true); }; acts.appendChild(cp);
+      if (f.id !== 'std') {
+        var dl = document.createElement('button'); dl.type = 'button'; dl.textContent = '지우기'; dl.style.color = '#b3261e';
+        dl.onclick = function () {
+          if (!confirm('"' + f.name + '" 양식을 지울까요? 이 양식으로 이미 만든 계약서는 그대로 남아요.')) return;
+          google.script.run.withSuccessHandler(function (r) { A.data.forms = r.forms; renderForms(); fillFormSelect($('nForm').value); })
+            .withFailureHandler(function (er) { alert(er.message); }).adminDeleteForm(params.key, f.id);
+        };
+        acts.appendChild(dl);
+      }
+      d.appendChild(acts); box.appendChild(d);
+    });
+  }
+  function openFormEdit(f, copy) {
+    $('fId').value = copy ? '' : f.id; $('fKind').value = f.kind;
+    $('fName').value = copy ? f.name + ' (사본)' : f.name; $('fTitle').value = f.title || '';
+    $('fText').value = f.text || (f.kind === 'standard' ? A.data.defaultTemplate : '');
+    $('fEditTitle').textContent = copy ? '양식 복제해서 새로 만들기' : '양식 고치기';
+    $('fHelp').textContent = FORM_HELP; $('fErr').textContent = '';
+    var custom = f.kind === 'custom', d = f.defaults || {};
+    $('fCustom').classList.toggle('hidden', !custom);
+    $('fJob').value = d.job || ''; $('fDays').value = d.workDayNames || ''; $('fUnit').value = d.wageType || '월급';
+    A.fRows = rowEditor($('fRows'), ROW_COLS, d.workRows || []);
+    A.fWage = rowEditor($('fWage'), WAGE_COLS, d.wageItems || []);
+    $('fList').classList.add('hidden'); $('fEdit').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
   /* ---------- 직원 ---------- */
   var picked = {};
   function renderEmpPick() {
@@ -869,7 +1075,7 @@ var google = { script: { run: makeRunner_(null, null) } };
   function fillEmpForm(e) {
     e = e || {};
     $('eId').value = e.id || ''; $('eName').value = e.name || ''; $('eAddr').value = e.address || '';
-    $('ePhone').value = e.phone || ''; $('eEmail').value = e.email || ''; $('eMemo').value = e.memo || '';
+    $('ePhone').value = fmtPhone(e.phone || ''); $('eEmail').value = e.email || ''; $('eMemo').value = e.memo || '';
     $('eRrn1').value = ''; $('eRrn2').value = ''; $('eErr').textContent = '';
     $('eRrnHint').textContent = e.id ? '바꿀 때만 입력하세요 (지금: ' + (e.rrnMasked || '없음') + ')' : '';
     $('eFormTitle').textContent = e.id ? e.name + ' 정보 수정' : '직원 추가';
@@ -901,7 +1107,7 @@ var google = { script: { run: makeRunner_(null, null) } };
       fillForm(r.lastTerms, false);
       if (!r.hasWebAppUrl) $('nErr').textContent = '설정 시트에 "웹앱 주소"를 먼저 넣어야 링크를 만들 수 있어요.';
       renderList();
-      renderEmployees(); renderEmpPick();
+      renderEmployees(); renderEmpPick(); renderForms();
       show('admin');
     }).withFailureHandler(function (er) { message(er.message); }).adminLoad(params.key);
 
@@ -910,6 +1116,7 @@ var google = { script: { run: makeRunner_(null, null) } };
       var st = siteOf(this.value);
       if (st && st.defaults && !A.editId) {
         Object.keys(st.defaults).forEach(function (k) { if (fields[k] && k !== 'place') $(fields[k]).value = st.defaults[k] || ''; });
+        if (st.defaults.formId) { fillFormSelect(st.defaults.formId); applyFormKind(st.defaults, false); }
       }
       tplNote();
     };
@@ -918,6 +1125,7 @@ var google = { script: { run: makeRunner_(null, null) } };
       e.preventDefault();
       var f = {};
       Object.keys(fields).forEach(function (k) { f[k] = $(fields[k]).value.trim(); });
+      collectCustom(f);
       f.saveDefaults = $('nSaveDefaults').checked;
       f.employeeIds = A.editId ? [] : Object.keys(picked);
       if (f.place === NEW_SITE) {
@@ -929,7 +1137,7 @@ var google = { script: { run: makeRunner_(null, null) } };
         var editId = A.editId;
         google.script.run.withSuccessHandler(function () {
           btn.disabled = false;
-          A.data.contracts.forEach(function (c) { if (c.id === editId) { Object.keys(fields).forEach(function (k) { c.terms[k] = f[k]; }); } });
+          A.data.contracts.forEach(function (c) { if (c.id === editId) { Object.keys(fields).forEach(function (k) { c.terms[k] = f[k]; }); c.terms.formId = f.formId; c.terms.workRows = f.workRows || []; c.terms.wageItems = f.wageItems || []; } });
           if (f.saveSite && !A.data.sites.some(function (x) { return x.name === f.place; })) A.data.sites.push({ name: f.place, address: f.siteAddress || '', start: '', end: '', template: '', defaults: null });
           rememberDefaults(f); setEdit(null); renderList(); renderSites();
           alert('수정했어요. 같은 링크를 근로자가 다시 열면 바뀐 내용이 보여요.');
@@ -960,7 +1168,7 @@ var google = { script: { run: makeRunner_(null, null) } };
         });
         $('newSms').href = 'sms:?&body=' + encodeURIComponent('근로계약서 서명 링크입니다. 열어서 확인 후 서명해 주세요.\n' + r.link);
         $('newForm').classList.add('hidden'); $('newDone').classList.remove('hidden');
-        var t = {}; Object.keys(fields).forEach(function (k) { t[k] = f[k]; });
+        var t = {}; Object.keys(fields).forEach(function (k) { t[k] = f[k]; }); t.formId = f.formId; t.workRows = f.workRows || []; t.wageItems = f.wageItems || [];
         (r.links || [{ id: r.id, link: r.link, name: '' }]).forEach(function (x) {
           A.data.contracts.unshift({ id: x.id, status: '서명 대기', link: x.link, worker: x.name || '', signedAt: '', pdfUrl: '', terms: t, prefilled: !!x.name });
         });
@@ -978,9 +1186,28 @@ var google = { script: { run: makeRunner_(null, null) } };
     $('newShare').onclick = function () { shareLink(A.lastLink); };
     $('newCopy').onclick = function () { copyText(A.lastLink); };
     $('newAgain').onclick = function () { fillForm(A.data.lastTerms, true); };
+    $('nForm').onchange = function () { applyFormKind(null, true); };
+    $('cRowAdd').onclick = function () { A.cRows.add(); };
+    $('cWageAdd').onclick = function () { A.cWage.add(); };
+    $('fRowAdd').onclick = function () { A.fRows.add(); };
+    $('fWageAdd').onclick = function () { A.fWage.add(); };
+    $('fCancel').onclick = function () { $('fEdit').classList.add('hidden'); $('fList').classList.remove('hidden'); };
+    $('fSave').onclick = function () {
+      var f = { id: $('fId').value, kind: $('fKind').value, name: $('fName').value.trim(), title: $('fTitle').value.trim(), text: $('fText').value,
+        defaults: { job: $('fJob').value.trim(), workDayNames: $('fDays').value.trim(), wageType: $('fUnit').value,
+                    workRows: A.fRows ? A.fRows.get() : [], wageItems: A.fWage ? A.fWage.get() : [] } };
+      if (!f.name) { $('fErr').textContent = '양식 이름을 적어 주세요.'; return; }
+      var b = this; b.disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        b.disabled = false; A.data.forms = r.forms; renderForms(); fillFormSelect($('nForm').value);
+        $('fEdit').classList.add('hidden'); $('fList').classList.remove('hidden');
+        alert('양식을 저장했어요. 새 계약에서 고를 수 있어요.');
+      }).withFailureHandler(function (er) { b.disabled = false; $('fErr').textContent = er.message; }).adminSaveForm(params.key, f);
+    };
     $('empSearch').oninput = renderEmpPick;
     $('eSearch').oninput = renderEmployees;
     ['eRrn1', 'eRrn2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); if (id === 'eRrn1' && this.value.length === 6) $('eRrn2').focus(); }); });
+    bindPhone($('ePhone'));
     $('eCancel').onclick = function () { fillEmpForm(null); };
     $('eSave').onclick = function () {
       var rrn = $('eRrn1').value + $('eRrn2').value;
