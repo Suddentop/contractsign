@@ -79,6 +79,11 @@
   .rowed .g { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
   .rowed input { margin-top:2px; }
   .rowed .del { float:right; padding:4px 8px; font-size:13px; }
+  .imp { border-collapse:collapse; width:100%; font-size:13px; min-width:520px; }
+  .imp th, .imp td { border:1px solid var(--line); padding:5px 6px; text-align:left; word-break:keep-all; }
+  .imp th { background:#eef1f6; }
+  .imp tr.bad td { background:#fdecea; }
+  .imp td.st { white-space:nowrap; font-size:12px; }
   .pick { max-height:260px; overflow-y:auto; border:1px solid var(--line); border-radius:10px; padding:4px 10px; margin-top:6px; }
   .pick label { display:flex; gap:10px; align-items:center; font-weight:400; margin:8px 0; }
   .pick input { width:20px; height:20px; flex:none; }
@@ -394,6 +399,26 @@
       <!-- 직원 -->
       <div id="tEmp" class="tab hidden">
         <p class="muted">직원 정보를 미리 넣어 두면, 새 계약에서 골라 링크를 만들고 근로자는 확인 후 서명만 하면 돼요.</p>
+        <div class="row" style="margin-bottom:10px">
+          <button type="button" class="ghost" id="eImport" style="flex:1">엑셀에서 불러오기</button>
+          <button type="button" class="ghost" id="eTemplate" style="flex:1">빈 양식 받기</button>
+        </div>
+        <input id="eFile" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="hidden">
+        <div id="impBox" class="hidden" style="margin-bottom:14px">
+          <h2>불러올 내용 확인</h2>
+          <p class="muted" id="impInfo"></p>
+          <p class="muted" style="margin:4px 0 0">파일의 어느 열을 쓸지 확인해 주세요. 이름이 비슷하면 자동으로 골라 뒀어요.</p>
+          <div class="grid2" id="impMap"></div>
+          <div style="overflow-x:auto;margin-top:10px"><table class="imp" id="impPrev"></table></div>
+          <p class="muted" id="impMore" style="margin:6px 0 0"></p>
+          <label for="impMode">이미 등록된 직원(주민등록번호가 같은 사람)</label>
+          <select id="impMode"><option value="skip">건너뛰기</option><option value="overwrite">파일 내용으로 덮어쓰기</option></select>
+          <div class="err" id="impErr"></div>
+          <div class="row">
+            <button type="button" class="ghost" id="impCancel" style="flex:1">취소</button>
+            <button type="button" class="primary" id="impGo" style="flex:1;margin-top:0">불러오기</button>
+          </div>
+        </div>
         <input id="eSearch" type="text" placeholder="이름으로 찾기">
         <div id="eList" style="margin-top:10px"></div>
         <details class="more" id="eFormBox">
@@ -1063,6 +1088,82 @@ var google = { script: { run: makeRunner_(null, null) } };
     window.scrollTo(0, 0);
   }
 
+  /* ---------- 직원 엑셀 불러오기 ---------- */
+  var IMP_FIELDS = [
+    { k: 'name', l: '성명', need: true, syn: ['성명', '이름', '직원명', '근로자명', '사원명', 'name'] },
+    { k: 'rrn', l: '주민등록번호', need: true, syn: ['주민등록번호', '주민번호', '주민', 'rrn'] },
+    { k: 'address', l: '주소', syn: ['주소', '거주지', 'address'] },
+    { k: 'phone', l: '연락처', syn: ['연락처', '휴대폰', '핸드폰', '휴대전화', '전화번호', '전화', 'phone', 'mobile', 'tel'] },
+    { k: 'email', l: '이메일', syn: ['이메일', 'email', 'e-mail', '메일'] },
+    { k: 'memo', l: '메모', syn: ['메모', '비고', 'memo', 'note'] }];
+  var IMP = null;
+  function normHead(x) { return String(x || '').replace(/\s+/g, '').toLowerCase(); }
+  function autoMap(headers) {
+    var used = {}, map = {};
+    IMP_FIELDS.forEach(function (f) {
+      var best = -1;
+      headers.forEach(function (h, i) {
+        if (best >= 0 || used[i]) return;
+        var n = normHead(h);
+        if (f.syn.some(function (sy) { return n === sy || n.indexOf(sy) >= 0; })) best = i;
+      });
+      map[f.k] = best; if (best >= 0) used[best] = true;
+    });
+    return map;
+  }
+  function impRrn(v) { var d = String(v || '').replace(/\D/g, ''); if (d.length === 11 || d.length === 12) d = ('00' + d).slice(-13); return d; }
+  function impRows() {
+    var m = IMP.map;
+    return IMP.rows.map(function (r, i) {
+      var o = { _line: i + 2 };
+      IMP_FIELDS.forEach(function (f) { if (m[f.k] >= 0) o[f.k] = String(r[m[f.k]] || '').trim(); });
+      if (o.phone !== undefined) o.phone = fmtPhone(o.phone.replace(/^(1[016789]\d{7,8})$/, '0$1'));
+      var d = impRrn(o.rrn), err = '';
+      if (!o.name) err = '성명 없음';
+      else if (d.length !== 13) err = '주민번호 13자리 아님';
+      else if (o.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) err = '이메일 형식';
+      o.rrn = d.length === 13 ? d.slice(0, 6) + '-' + d.slice(6) : o.rrn;
+      o._err = err;
+      return o;
+    });
+  }
+  function renderImp() {
+    var box = $('impMap'); box.innerHTML = '';
+    IMP_FIELDS.forEach(function (f) {
+      var w = document.createElement('div'); var lb = document.createElement('label'); lb.textContent = f.l + (f.need ? '' : ' (선택)');
+      var sel = document.createElement('select');
+      var o0 = document.createElement('option'); o0.value = '-1'; o0.textContent = '없음'; sel.appendChild(o0);
+      IMP.headers.forEach(function (h, i) { var o = document.createElement('option'); o.value = String(i); o.textContent = h || ('열 ' + (i + 1)); sel.appendChild(o); });
+      sel.value = String(IMP.map[f.k]);
+      sel.onchange = function () { IMP.map[f.k] = Number(sel.value); renderImp(); };
+      w.appendChild(lb); w.appendChild(sel); box.appendChild(w);
+    });
+    var rows = impRows(), ok = rows.filter(function (r) { return !r._err; });
+    var tb = $('impPrev'); tb.innerHTML = '';
+    var hr = document.createElement('tr');
+    ['줄', '성명', '주민등록번호', '연락처', '주소', '상태'].forEach(function (x) { var th = document.createElement('th'); th.textContent = x; hr.appendChild(th); });
+    tb.appendChild(hr);
+    rows.slice(0, 30).forEach(function (r) {
+      var tr = document.createElement('tr'); if (r._err) tr.className = 'bad';
+      var rr = String(r.rrn || ''), masked = /^\d{6}-\d{7}$/.test(rr) ? rr.slice(0, 8) + '******' : rr.replace(/\d(?=\d{0,5}$)/g, '*');
+      [r._line, r.name || '', masked, r.phone || '', r.address || '', r._err || '확인'].forEach(function (x, ci) {
+        var td = document.createElement('td'); td.textContent = x; if (ci === 5) td.className = 'st'; tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+    $('impMore').textContent = rows.length > 30 ? '앞 30줄만 보여 드려요. 나머지 ' + (rows.length - 30) + '줄도 함께 불러와요.' : '';
+    $('impInfo').textContent = '파일 "' + IMP.fileName + '"에서 ' + rows.length + '명을 읽었어요. ' + ok.length + '명 불러올 수 있고, ' + (rows.length - ok.length) + '줄은 형식이 맞지 않아 빼요.';
+    $('impGo').textContent = ok.length + '명 불러오기';
+    $('impGo').disabled = !ok.length || IMP.map.name < 0 || IMP.map.rrn < 0;
+    $('impErr').textContent = IMP.map.name < 0 || IMP.map.rrn < 0 ? '성명과 주민등록번호 열을 골라 주세요.' : '';
+  }
+  function downloadTemplate() {
+    var csv = '\uFEFF성명,주민등록번호,주소,연락처,이메일,메모\r\n홍길동,900101-1234567,서울시 ○○구 ○○로 1,010-1234-5678,,예시 줄은 지우고 쓰세요\r\n';
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '직원_불러오기_양식.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+
   /* ---------- 직원 ---------- */
   var picked = {};
   function renderEmpPick() {
@@ -1239,6 +1340,43 @@ var google = { script: { run: makeRunner_(null, null) } };
     ['eRrn1', 'eRrn2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); if (id === 'eRrn1' && this.value.length === 6) $('eRrn2').focus(); }); });
     bindPhone($('ePhone'));
     $('eCancel').onclick = function () { fillEmpForm(null); };
+    $('eTemplate').onclick = downloadTemplate;
+    $('eImport').onclick = function () { $('eFile').value = ''; $('eFile').click(); };
+    $('eFile').onchange = function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      if (!/\.(xlsx|csv|txt)$/i.test(f.name)) { alert(/\.xls$/i.test(f.name) ? '예전 엑셀 형식(.xls)은 읽을 수 없어요. 엑셀에서 다른 이름으로 저장 > Excel 통합 문서(.xlsx)로 저장해 주세요.' : '엑셀(.xlsx)이나 CSV 파일을 골라 주세요.'); return; }
+      if (f.size > 5 * 1024 * 1024) { alert('파일이 너무 커요(5MB까지).'); return; }
+      var btn = $('eImport'); btn.disabled = true; btn.textContent = '파일 읽는 중이에요…';
+      var rd = new FileReader();
+      rd.onload = function () {
+        google.script.run.withSuccessHandler(function (r) {
+          btn.disabled = false; btn.textContent = '엑셀에서 불러오기';
+          IMP = { fileName: f.name, headers: r.headers, rows: r.rows, map: autoMap(r.headers) };
+          $('impBox').classList.remove('hidden'); renderImp();
+        }).withFailureHandler(function (er) { btn.disabled = false; btn.textContent = '엑셀에서 불러오기'; alert(er.message); })
+          .adminParseEmployeeFile(params.key, f.name, String(rd.result));
+      };
+      rd.onerror = function () { btn.disabled = false; btn.textContent = '엑셀에서 불러오기'; alert('파일을 읽지 못했어요.'); };
+      rd.readAsDataURL(f);
+    };
+    $('impCancel').onclick = function () { IMP = null; $('impBox').classList.add('hidden'); };
+    $('impGo').onclick = function () {
+      var rows = impRows().filter(function (r) { return !r._err; }).map(function (r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== '_err') o[k] = r[k]; }); return o; });
+      if (!rows.length) return;
+      var mode = $('impMode').value;
+      if (!confirm(rows.length + '명을 직원 목록에 불러올까요?' + (mode === 'overwrite' ? '\n이미 등록된 직원은 파일 내용으로 덮어써요.' : '\n이미 등록된 직원은 건너뛰어요.'))) return;
+      var b = this; b.disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        b.disabled = false; A.data.employees = r.employees; renderEmployees(); renderEmpPick();
+        $('impBox').classList.add('hidden'); IMP = null;
+        var msg = '새로 ' + r.added + '명을 넣었어요.';
+        if (r.updated) msg += '\n덮어쓴 직원: ' + r.updated + '명';
+        if (r.skipped) msg += '\n건너뛴 직원 ' + r.skipped + '명: ' + r.skippedNames.slice(0, 10).join(', ') + (r.skippedNames.length > 10 ? ' 외' : '');
+        if (r.errors && r.errors.length) msg += '\n넣지 못한 줄 ' + r.errors.length + '개: ' + r.errors.slice(0, 5).map(function (e) { return e.line + '번째 줄 ' + e.msg; }).join(', ');
+        alert(msg);
+      }).withFailureHandler(function (er) { b.disabled = false; $('impErr').textContent = er.message; })
+        .adminImportEmployees(params.key, rows, mode);
+    };
     $('eSave').onclick = function () {
       var rrn = $('eRrn1').value + $('eRrn2').value;
       var e = { id: $('eId').value, name: $('eName').value.trim(), rrn: rrn, address: $('eAddr').value.trim(),
