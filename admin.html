@@ -420,6 +420,13 @@
           </div>
         </div>
         <input id="eSearch" type="text" placeholder="이름으로 찾기">
+        <div id="eSelBar" class="item hidden" style="position:sticky;top:0;z-index:2;background:#fff;margin-top:10px">
+          <div class="top"><span id="eSelCount">0명 선택</span><button type="button" class="ghost" id="eSelAll" style="padding:6px 10px">보이는 직원 모두 선택</button></div>
+          <div class="acts">
+            <button type="button" id="eSelDel" style="color:#b3261e">선택한 직원 삭제</button>
+            <button type="button" id="eSelClear">선택 해제</button>
+          </div>
+        </div>
         <div id="eList" style="margin-top:10px"></div>
         <details class="more" id="eFormBox">
           <summary id="eFormTitle">직원 추가</summary>
@@ -1193,15 +1200,39 @@ var google = { script: { run: makeRunner_(null, null) } };
     list.forEach(function (e) {
       var d = document.createElement('div'); d.className = 'item';
       var top = document.createElement('div'); top.className = 'top';
-      var n = document.createElement('span'); n.textContent = e.name; top.appendChild(n); d.appendChild(top);
+      var n = document.createElement('span'); n.style.display = 'flex'; n.style.alignItems = 'center';
+      var ck = document.createElement('input'); ck.type = 'checkbox'; ck.checked = !!eSel[e.id]; ck.setAttribute('aria-label', e.name + ' 선택');
+      ck.style.cssText = 'width:20px;height:20px;margin:0 8px 0 0;flex:none';
+      ck.onchange = function () { if (ck.checked) eSel[e.id] = true; else delete eSel[e.id]; updateESel(); };
+      n.appendChild(ck); n.appendChild(document.createTextNode(e.name)); top.appendChild(n); d.appendChild(top);
       var m = document.createElement('div'); m.className = 'muted';
       m.textContent = (e.rrnMasked || '주민번호 없음') + (e.phone ? ' · ' + e.phone : '') + (e.address ? ' · ' + e.address : '');
       d.appendChild(m);
       var acts = document.createElement('div'); acts.className = 'acts';
       var ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '수정';
       ed.onclick = function () { fillEmpForm(e); };
-      acts.appendChild(ed); d.appendChild(acts); box.appendChild(d);
+      var del = document.createElement('button'); del.type = 'button'; del.textContent = '삭제'; del.style.color = '#b3261e';
+      del.onclick = function () { deleteEmployees([e.id]); };
+      acts.appendChild(ed); acts.appendChild(del); d.appendChild(acts); box.appendChild(d);
     });
+    A.eShown = list; updateESel();
+  }
+  var eSel = {};
+  function updateESel() {
+    var n = Object.keys(eSel).length;
+    $('eSelBar').classList.toggle('hidden', !n); $('eSelCount').textContent = n + '명 선택';
+  }
+  function deleteEmployees(ids) {
+    var names = (A.data.employees || []).filter(function (e) { return ids.indexOf(e.id) >= 0; }).map(function (e) { return e.name; });
+    if (!names.length) return;
+    var who = names.length === 1 ? names[0] + '님을' : names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) + '명' : '') + ' (' + names.length + '명)을';
+    if (!confirm(who + ' 직원 목록에서 삭제할까요?\n시트의 직원 탭에서도 지워지고 되돌릴 수 없어요.\n이미 만든 계약서와 서명본은 그대로 남아요.')) return;
+    google.script.run.withSuccessHandler(function (r) {
+      ids.forEach(function (id) { delete eSel[id]; delete picked[id]; });
+      A.data.employees = r.employees; renderEmployees(); renderEmpPick();
+      if ($('eId').value && ids.indexOf($('eId').value) >= 0) { fillEmpForm(null); $('eFormBox').open = false; }
+      alert(r.deleted + '명을 삭제했어요.');
+    }).withFailureHandler(function (er) { alert(er.message); }).adminDeleteEmployees(params.key, ids);
   }
   function fillEmpForm(e) {
     e = e || {};
@@ -1340,6 +1371,9 @@ var google = { script: { run: makeRunner_(null, null) } };
     ['eRrn1', 'eRrn2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); if (id === 'eRrn1' && this.value.length === 6) $('eRrn2').focus(); }); });
     bindPhone($('ePhone'));
     $('eCancel').onclick = function () { fillEmpForm(null); };
+    $('eSelDel').onclick = function () { deleteEmployees(Object.keys(eSel)); };
+    $('eSelClear').onclick = function () { eSel = {}; renderEmployees(); };
+    $('eSelAll').onclick = function () { (A.eShown || []).forEach(function (e) { eSel[e.id] = true; }); renderEmployees(); };
     $('eTemplate').onclick = downloadTemplate;
     $('eImport').onclick = function () { $('eFile').value = ''; $('eFile').click(); };
     $('eFile').onchange = function () {
