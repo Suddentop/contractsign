@@ -85,7 +85,7 @@
       <div class="sign-block">
         <div><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
         <div>주 소 : <span id="cAddr"></span></div>
-        <div>대 표 자 : <span id="cCeo"></span> (서명)</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">대 표 자 : <span id="cCeo"></span> <span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
       </div>
     </div>
 
@@ -151,7 +151,7 @@
         <button type="button" data-tab="tList">계약 찾기</button>
         <button type="button" data-tab="tSites">공사별 보기</button>
         <button type="button" data-tab="tEmp">직원</button>
-        <button type="button" data-tab="tSign">대표자 서명</button>
+        <button type="button" data-tab="tSign">인장·서명</button>
       </div>
 
       <!-- 새 계약 -->
@@ -243,7 +243,17 @@
           <div><label for="fStatus">상태</label><select id="fStatus"><option value="">전체</option><option>서명 완료</option><option>서명 대기</option></select></div>
         </div>
         <div class="row"><button type="button" class="ghost" id="fReset" style="flex:1">조건 지우기</button></div>
+        <label class="check" style="margin-top:10px"><input id="fHidden" type="checkbox"> <span>숨긴 계약만 보기</span></label>
         <p class="muted" id="fCount" style="margin-top:12px"></p>
+        <div id="selBar" class="item hidden" style="position:sticky;top:0;z-index:2;background:#fff">
+          <div class="top"><span id="selCount">0건 선택</span><button type="button" class="ghost" id="selAll" style="padding:6px 10px">보이는 것 모두 선택</button></div>
+          <div class="acts">
+            <button type="button" id="selHide">숨기기</button>
+            <button type="button" id="selUnhide" class="hidden">다시 보이기</button>
+            <button type="button" id="selDelete" style="color:#b3261e">삭제</button>
+            <button type="button" id="selClear">선택 해제</button>
+          </div>
+        </div>
         <div id="listBox"></div>
       </div>
 
@@ -330,10 +340,27 @@
       <!-- 대표자 서명 -->
       <div id="tSign" class="tab hidden">
         <p class="muted" id="ownerInfo"></p>
-        <div class="pad-wrap" id="padWrap2"><canvas id="pad2"></canvas><div class="pad-ph" id="padPh2">대표자 서명</div></div>
-        <div class="row"><button type="button" class="ghost" id="clearBtn2">지우기</button></div>
-        <div class="err" id="err2"></div>
-        <button type="button" class="primary" id="ownerSave">이 서명으로 등록하기</button>
+        <div id="markNow" class="item hidden">
+          <div class="top"><span id="markNowLbl">지금 등록된 인장</span><button type="button" class="ghost" id="markDel" style="padding:6px 10px">지우기</button></div>
+          <div style="padding:8px 0"><img id="markNowImg" alt="등록된 인장 또는 서명" style="height:70px;width:auto"></div>
+        </div>
+        <h2 style="margin-top:16px">인장(도장) 이미지 올리기</h2>
+        <p class="muted">도장을 흰 종이에 찍어 휴대폰으로 가까이 찍은 사진이나, 인장 파일(PNG·JPG)을 골라 주세요.</p>
+        <input id="sealFile" type="file" accept="image/png,image/jpeg,image/*">
+        <label class="check"><input id="sealWhite" type="checkbox" checked> <span>흰 배경을 투명하게 만들기</span></label>
+        <div id="sealPrevBox" class="hidden" style="margin-top:8px">
+          <p class="muted" style="margin:0 0 6px">계약서에는 이 정도 크기로 들어가요</p>
+          <div style="display:flex;align-items:center;gap:8px">대 표 자 : 홍길동 (인) <img id="sealPrev" alt="인장 미리보기" style="height:60px;width:auto;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/12px 12px"></div>
+        </div>
+        <div class="err" id="sealErr"></div>
+        <button type="button" class="primary" id="sealSave" disabled>이 인장으로 등록하기</button>
+        <details class="more" id="signMore" style="margin-top:18px">
+          <summary>인장 대신 손으로 서명하기</summary>
+          <div class="pad-wrap" id="padWrap2"><canvas id="pad2"></canvas><div class="pad-ph" id="padPh2">대표자 서명</div></div>
+          <div class="row"><button type="button" class="ghost" id="clearBtn2">지우기</button></div>
+          <div class="err" id="err2"></div>
+          <button type="button" class="primary" id="ownerSave">이 서명으로 등록하기</button>
+        </details>
       </div>
     </div>
   </div>
@@ -450,6 +477,13 @@ var google = { script: { run: makeRunner_(null, null) } };
     var c = res.company || {};
     $('cName').textContent = c.name || ''; $('cPhone').textContent = c.phone || '';
     $('cAddr').textContent = c.address || ''; $('cCeo').textContent = c.ceo || '';
+    var mk = res.ownerMark, mbox = $('cMark'); mbox.innerHTML = '';
+    if (mk && /^data:image\/png;base64,/.test(mk.src)) {
+      var im = document.createElement('img'); im.src = mk.src; im.alt = mk.kind === 'seal' ? '사업주 인장' : '사업주 서명';
+      im.style.cssText = mk.kind === 'seal' ? 'height:60px;width:auto' : 'height:40px;width:auto';
+      mbox.appendChild(im);
+      $('cMarkLbl').textContent = mk.kind === 'seal' ? '(인)' : '(서명)';
+    }
     show('worker');
     var pad = makePad($('pad'), $('padPh'));
     $('clearBtn').onclick = function () { pad.clear(); };
@@ -504,7 +538,7 @@ var google = { script: { run: makeRunner_(null, null) } };
   };
 
   /* ---------- 사업주 전용 화면 ---------- */
-  var A = { data: null, pad: null, lastLink: '' };
+  var A = { data: null, pad: null, lastLink: '', sel: {} };
   var NEW_SITE = '__new__';
   var fields = { place: 'nPlace', startDate: 'nStart', endDate: 'nEnd', job: 'nJob', startTime: 'nT1', endTime: 'nT2',
     wageType: 'nWageType', wage: 'nWage', payDay: 'nPayDay', payMethod: 'nPayMethod', dayHours: 'nDayH', weekHours: 'nWeekH',
@@ -545,6 +579,7 @@ var google = { script: { run: makeRunner_(null, null) } };
     var map = {};
     A.data.sites.forEach(function (x) { map[x.name] = { name: x.name, address: x.address, start: x.start, end: x.end, own: !!(x.start || x.end), contracts: [] }; });
     A.data.contracts.forEach(function (c) {
+      if (c.hidden) return;
       var k = c.terms.place || '(현장 미기재)';
       if (!map[k]) map[k] = { name: k, address: '', start: '', end: '', own: false, contracts: [] };
       map[k].contracts.push(c);
@@ -589,6 +624,15 @@ var google = { script: { run: makeRunner_(null, null) } };
     var top = document.createElement('div'); top.className = 'top';
     var name = document.createElement('span'); name.textContent = (c.worker || '서명 전') + (showPlace ? ' · ' + (c.terms.place || '') : '');
     var badge = document.createElement('span'); badge.className = 'badge' + (c.status === '서명 완료' ? ' ok' : ''); badge.textContent = c.status;
+    if (showPlace && c.id) {
+      var sel = document.createElement('input'); sel.type = 'checkbox'; sel.checked = !!A.sel[c.id];
+      sel.style.cssText = 'width:20px;height:20px;margin:0 8px 0 0;flex:none';
+      sel.setAttribute('aria-label', '이 계약 선택');
+      sel.onchange = function () { if (sel.checked) A.sel[c.id] = true; else delete A.sel[c.id]; updateSel(); };
+      name.insertBefore(sel, name.firstChild);
+      name.style.display = 'flex'; name.style.alignItems = 'center';
+    }
+    if (c.hidden) { badge.textContent = c.status + ' · 숨김'; }
     top.appendChild(name); top.appendChild(badge); d.appendChild(top);
     var m = document.createElement('div'); m.className = 'muted';
     m.textContent = c.terms.startDate + ' ~ ' + c.terms.endDate + ' · ' + (c.terms.job || '') + (c.signedAt ? ' · 서명 ' + c.signedAt : '');
@@ -657,9 +701,13 @@ var google = { script: { run: makeRunner_(null, null) } };
   function showTab(id) {
     document.querySelectorAll('#admin .tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === id); });
     document.querySelectorAll('#admin .tab').forEach(function (t) { t.classList.toggle('hidden', t.id !== id); });
-    if (id === 'tSign' && !A.pad) {
-      A.pad = makePad($('pad2'), $('padPh2'));
-      $('clearBtn2').onclick = function () { A.pad.clear(); };
+    if (id === 'tSign' && !A.padHook) {
+      A.padHook = true;
+      $('signMore').addEventListener('toggle', function () {
+        if (!this.open || A.pad) return;
+        A.pad = makePad($('pad2'), $('padPh2'));
+        $('clearBtn2').onclick = function () { A.pad.clear(); };
+      });
     }
     window.scrollTo(0, 0);
   }
@@ -668,8 +716,10 @@ var google = { script: { run: makeRunner_(null, null) } };
     var box = $('listBox'); box.innerHTML = '';
     var w = $('fWorker').value.trim(), pl = $('fPlace').value.trim(), from = $('fFrom').value, to = $('fTo').value;
     var basis = $('fBasis').value, st = $('fStatus').value;
-    var filtering = !!(w || pl || from || to || st);
+    var onlyHidden = $('fHidden').checked;
+    var filtering = !!(w || pl || from || to || st || onlyHidden);
     var list = A.data.contracts.filter(function (c) {
+      if (!!c.hidden !== onlyHidden) return false;
       if (w && (c.worker || '').indexOf(w) < 0) return false;
       if (pl && (c.terms.place || '').indexOf(pl) < 0) return false;
       if (st && c.status !== st) return false;
@@ -685,8 +735,59 @@ var google = { script: { run: makeRunner_(null, null) } };
     var shown = filtering ? list : list.slice(0, 40);
     $('fCount').textContent = filtering ? '찾은 계약 ' + list.length + '건' :
       (list.length > 40 ? '최근 40건이에요. 조건을 넣으면 지난 계약도 모두 찾아요.' : '전체 ' + list.length + '건');
-    if (!shown.length) { box.innerHTML = '<p class="muted">조건에 맞는 계약이 없어요.</p>'; return; }
+    A.shown = shown;
+    $('selHide').classList.toggle('hidden', onlyHidden); $('selUnhide').classList.toggle('hidden', !onlyHidden);
+    updateSel();
+    if (!shown.length) { box.innerHTML = '<p class="muted">' + (onlyHidden ? '숨긴 계약이 없어요.' : '조건에 맞는 계약이 없어요.') + '</p>'; return; }
     shown.forEach(function (c) { box.appendChild(contractItem(c, true)); });
+  }
+
+  /* ---------- 숨기기·삭제 ---------- */
+  function selIds() { return Object.keys(A.sel); }
+  function updateSel() {
+    var n = selIds().length;
+    $('selBar').classList.toggle('hidden', !n);
+    $('selCount').textContent = n + '건 선택';
+  }
+  function runDelete(mode) {
+    var ids = selIds(); if (!ids.length) return;
+    var picked = A.data.contracts.filter(function (c) { return A.sel[c.id]; });
+    var signed = picked.filter(function (c) { return c.status === '서명 완료'; });
+    var today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    var tooNew = signed.filter(function (c) { return c.deletableAfter && c.deletableAfter > today; });
+    var msg;
+    if (mode === 'hide') msg = ids.length + '건을 목록에서 숨길까요?\n시트와 PDF는 그대로 남고, "숨긴 계약만 보기"에서 언제든 다시 보이게 할 수 있어요.';
+    else if (mode === 'unhide') msg = ids.length + '건을 다시 목록에 보이게 할까요?';
+    else {
+      msg = ids.length + '건을 삭제할까요? 지운 뒤에는 되돌릴 수 없어요.';
+      var unsigned = picked.length - signed.length;
+      if (unsigned) msg += '\n\n· 서명 전 ' + unsigned + '건: 시트에서 지워지고 보낸 링크는 바로 열리지 않아요.';
+      if (signed.length - tooNew.length) msg += '\n· 보존 기간이 지난 서명본 ' + (signed.length - tooNew.length) + '건: 시트에서 지우고 PDF는 드라이브 휴지통으로 옮겨요(30일 안에는 휴지통에서 되살릴 수 있어요).';
+      if (tooNew.length) msg += '\n\n서명된 근로계약서는 근로기준법에 따라 근로관계가 끝난 날부터 3년 동안 보관해야 해서, ' + tooNew.length + '건은 지우지 않고 그대로 둬요. 목록에서 안 보이게 하려면 "숨기기"를 쓰세요.';
+      if (tooNew.length === ids.length) { alert(msg); return; }
+    }
+    if (!confirm(msg)) return;
+    var btns = ['selHide', 'selUnhide', 'selDelete'].map($); btns.forEach(function (b) { b.disabled = true; });
+    google.script.run.withSuccessHandler(function (r) {
+      btns.forEach(function (b) { b.disabled = false; });
+      if (mode === 'delete') {
+        var gone = {}; ids.forEach(function (id) { gone[id] = true; });
+        A.data.contracts = A.data.contracts.filter(function (c) {
+          if (!gone[c.id]) return true;
+          return c.status === '서명 완료' && c.deletableAfter && c.deletableAfter > today;
+        });
+      } else {
+        A.data.contracts.forEach(function (c) { if (A.sel[c.id]) c.hidden = mode === 'hide'; });
+      }
+      A.sel = {};
+      renderList();
+      var t = mode === 'hide' ? r.done + '건을 숨겼어요.' : mode === 'unhide' ? r.done + '건을 다시 보이게 했어요.' :
+        r.done + '건을 삭제했어요.' + (r.trashed ? ' PDF ' + r.trashed + '개는 드라이브 휴지통으로 옮겼어요.' : '') +
+        (r.kept ? ' 보존 기간이 남은 ' + r.kept + '건은 그대로 뒀어요.' : '');
+      alert(t);
+    }).withFailureHandler(function (er) {
+      btns.forEach(function (b) { b.disabled = false; }); alert(er.message);
+    }).adminDeleteContracts(params.key, ids, mode);
   }
 
   function savePdf(base64, name) {
@@ -776,13 +877,23 @@ var google = { script: { run: makeRunner_(null, null) } };
     $('eName').focus();
   }
 
+  function showMark(mk) {
+    A.mark = mk || null;
+    $('markNow').classList.toggle('hidden', !mk);
+    if (mk) {
+      $('markNowImg').src = mk.src;
+      $('markNowLbl').textContent = mk.kind === 'seal' ? '지금 등록된 인장' : '지금 등록된 대표자 서명';
+    }
+    $('ownerInfo').textContent = mk
+      ? '새로 등록하면 앞으로 만드는 계약서부터 바뀌어요. 이미 서명된 계약서는 그대로예요.'
+      : '여기서 등록한 인장이나 서명이 모든 계약서의 사업주 칸에 들어가요.';
+  }
+
   function startAdmin() {
     google.script.run.withSuccessHandler(function (r) {
       A.data = r;
       $('aCompany').textContent = (r.company.name || '사업주') + ' 계약 관리';
-      $('ownerInfo').textContent = r.hasSignature
-        ? '등록된 대표자 서명이 있어요. 새로 등록하면 앞으로 만드는 계약서부터 바뀝니다.'
-        : '여기서 등록한 서명이 모든 계약서의 사업주 서명란에 들어갑니다.';
+      showMark(r.ownerMark);
       if (!r.hasWebAppUrl) $('nErr').textContent = '설정 시트에 "웹앱 주소"를 먼저 넣어야 링크를 만들 수 있어요.';
       document.querySelectorAll('#admin .tabs button').forEach(function (b) {
         b.onclick = function () { showTab(b.getAttribute('data-tab')); };
@@ -900,6 +1011,12 @@ var google = { script: { run: makeRunner_(null, null) } };
     };
     ['fWorker', 'fPlace'].forEach(function (id) { $(id).oninput = renderList; });
     ['fFrom', 'fTo', 'fBasis', 'fStatus'].forEach(function (id) { $(id).onchange = renderList; });
+    $('fHidden').onchange = function () { A.sel = {}; renderList(); };
+    $('selHide').onclick = function () { runDelete('hide'); };
+    $('selUnhide').onclick = function () { runDelete('unhide'); };
+    $('selDelete').onclick = function () { runDelete('delete'); };
+    $('selClear').onclick = function () { A.sel = {}; renderList(); };
+    $('selAll').onclick = function () { (A.shown || []).forEach(function (c) { if (c.id) A.sel[c.id] = true; }); renderList(); };
     $('fReset').onclick = function () { ['fWorker', 'fPlace', 'fFrom', 'fTo', 'fStatus'].forEach(function (id) { $(id).value = ''; }); $('fBasis').value = 'work'; renderList(); };
     $('qText').oninput = renderSites;
     $('qMonth').onchange = renderSites;
@@ -938,9 +1055,63 @@ var google = { script: { run: makeRunner_(null, null) } };
       if (!A.pad || A.pad.isEmpty()) { $('err2').textContent = '서명을 해 주세요.'; return; }
       var b = this; b.disabled = true;
       google.script.run
-        .withSuccessHandler(function () { b.disabled = false; A.pad.clear(); $('err2').textContent = ''; $('ownerInfo').textContent = '대표자 서명을 등록했어요. 앞으로 만드는 계약서에 들어갑니다.'; })
+        .withSuccessHandler(function (r) { b.disabled = false; A.pad.clear(); $('err2').textContent = ''; showMark(r.mark); alert('대표자 서명을 등록했어요. 앞으로 만드는 계약서부터 들어가요.'); })
         .withFailureHandler(function (er) { b.disabled = false; $('err2').textContent = er.message; })
-        .saveOwnerSignature(params.key, A.pad.toPng());
+        .saveOwnerSignature(params.key, A.pad.toPng(), 'sign');
+    };
+    var sealSrcImg = null;
+    function makeSeal() {
+      if (!sealSrcImg) return;
+      var im = sealSrcImg, max = 400;
+      var sc = Math.min(1, max / Math.max(im.naturalWidth || im.width, im.naturalHeight || im.height));
+      var w = Math.max(1, Math.round((im.naturalWidth || im.width) * sc)), h = Math.max(1, Math.round((im.naturalHeight || im.height) * sc));
+      var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+      var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, w, h);
+      var out = cv;
+      try {
+        var d = cx.getImageData(0, 0, w, h), px = d.data;
+        if ($('sealWhite').checked) {
+          for (var i = 0; i < px.length; i += 4) {
+            var mn = Math.min(px[i], px[i + 1], px[i + 2]);
+            if (mn > 225) px[i + 3] = 0; else if (mn > 190) px[i + 3] = Math.round(px[i + 3] * (225 - mn) / 35);
+          }
+          cx.putImageData(d, 0, 0);
+        }
+        // 투명한 여백 잘라내기
+        var x0 = w, y0 = h, x1 = -1, y1 = -1;
+        for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) if (px[(y * w + x) * 4 + 3] > 20) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+        if (x1 >= x0 && y1 >= y0 && (x1 - x0 < w - 1 || y1 - y0 < h - 1)) {
+          var c2 = document.createElement('canvas'); c2.width = x1 - x0 + 1; c2.height = y1 - y0 + 1;
+          c2.getContext('2d').drawImage(cv, x0, y0, c2.width, c2.height, 0, 0, c2.width, c2.height);
+          out = c2;
+        }
+      } catch (e) { }
+      A.sealData = out.toDataURL('image/png');
+      $('sealPrev').src = A.sealData; $('sealPrevBox').classList.remove('hidden');
+      $('sealSave').disabled = false;
+    }
+    $('sealFile').onchange = function () {
+      var f = this.files && this.files[0]; $('sealErr').textContent = ''; $('sealSave').disabled = true;
+      if (!f) return;
+      if (!/^image\//.test(f.type || 'image/')) { $('sealErr').textContent = '사진이나 PNG·JPG 파일을 골라 주세요.'; return; }
+      var url = URL.createObjectURL(f), im = new Image();
+      im.onload = function () { sealSrcImg = im; makeSeal(); URL.revokeObjectURL(url); };
+      im.onerror = function () { $('sealErr').textContent = '이 파일은 열 수 없어요. PNG나 JPG로 다시 골라 주세요.'; };
+      im.src = url;
+    };
+    $('sealWhite').onchange = makeSeal;
+    $('sealSave').onclick = function () {
+      if (!A.sealData) return;
+      var b = this; b.disabled = true;
+      google.script.run
+        .withSuccessHandler(function (r) { b.disabled = false; showMark(r.mark); $('sealPrevBox').classList.add('hidden'); $('sealFile').value = ''; A.sealData = null; b.disabled = true; alert('인장을 등록했어요. 앞으로 만드는 계약서부터 사업주 칸에 들어가요. 이미 서명된 계약서는 그대로예요.'); })
+        .withFailureHandler(function (er) { b.disabled = false; $('sealErr').textContent = er.message; })
+        .saveOwnerSignature(params.key, A.sealData, 'seal');
+    };
+    $('markDel').onclick = function () {
+      if (!confirm('등록된 ' + (A.mark && A.mark.kind === 'seal' ? '인장' : '서명') + '을 지울까요? 앞으로 만드는 계약서의 사업주 칸이 비어요.')) return;
+      google.script.run.withSuccessHandler(function () { showMark(null); })
+        .withFailureHandler(function (er) { alert(er.message); }).deleteOwnerSignature(params.key);
     };
   }
 

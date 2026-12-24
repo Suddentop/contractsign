@@ -82,7 +82,7 @@
       <div class="sign-block">
         <div><b>(사업주)</b> 사업체명 : <span id="cName"></span> (전화 : <span id="cPhone"></span>)</div>
         <div>주 소 : <span id="cAddr"></span></div>
-        <div>대 표 자 : <span id="cCeo"></span> (서명)</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">대 표 자 : <span id="cCeo"></span> <span id="cMarkLbl">(서명)</span><span id="cMark"></span></div>
       </div>
     </div>
 
@@ -245,6 +245,13 @@ var API_URL = '';
     var c = res.company || {};
     $('cName').textContent = c.name || ''; $('cPhone').textContent = c.phone || '';
     $('cAddr').textContent = c.address || ''; $('cCeo').textContent = c.ceo || '';
+    var mk = res.ownerMark, mbox = $('cMark'); mbox.innerHTML = '';
+    if (mk && /^data:image\/png;base64,/.test(mk.src)) {
+      var im = document.createElement('img'); im.src = mk.src; im.alt = mk.kind === 'seal' ? '사업주 인장' : '사업주 서명';
+      im.style.cssText = mk.kind === 'seal' ? 'height:60px;width:auto' : 'height:40px;width:auto';
+      mbox.appendChild(im);
+      $('cMarkLbl').textContent = mk.kind === 'seal' ? '(인)' : '(서명)';
+    }
     show('worker');
     var pad = makePad($('pad'), $('padPh'));
     $('clearBtn').onclick = function () { pad.clear(); };
