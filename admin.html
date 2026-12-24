@@ -59,6 +59,9 @@
   .item .acts button, .item .acts a { font-size:14px; padding:9px 12px; border-radius:10px; background:#eef1f7; color:var(--ink); text-decoration:none; }
   .linkbox { word-break:break-all; background:var(--bg); padding:10px; border-radius:10px; font-size:14px; margin:10px 0; }
   .ok-msg { color:#1f6b33; font-weight:600; }
+  .pick { max-height:260px; overflow-y:auto; border:1px solid var(--line); border-radius:10px; padding:4px 10px; margin-top:6px; }
+  .pick label { display:flex; gap:10px; align-items:center; font-weight:400; margin:8px 0; }
+  .pick input { width:20px; height:20px; flex:none; }
   @keyframes spin { to { transform:rotate(360deg); } }
 </style>
 </head>
@@ -66,6 +69,13 @@
 <div class="wrap">
   <div id="loading" class="card center"><div class="spinner"></div><div class="muted">계약서를 불러오는 중이에요…</div></div>
   <div id="message" class="card center hidden"></div>
+  <div id="birthGate" class="card hidden">
+    <h2>본인 확인</h2>
+    <p class="muted" id="bgMsg">본인 확인을 위해 생년월일 6자리를 입력해 주세요.</p>
+    <input id="bgInput" type="tel" inputmode="numeric" maxlength="6" placeholder="예) 900101">
+    <div class="err" id="bgErr"></div>
+    <button type="button" class="primary" id="bgBtn">확인</button>
+  </div>
 
   <!-- 근로자 화면 -->
   <div id="worker" class="hidden">
@@ -81,6 +91,8 @@
 
     <form id="form" class="card" autocomplete="on" novalidate>
       <h2>근로자 인적사항</h2>
+      <div id="preInfo" class="privacy hidden" style="font-size:15px;color:var(--ink)"></div>
+      <div id="idFields">
       <label for="name">성명</label>
       <input id="name" type="text" autocomplete="name" maxlength="30" required>
 
@@ -96,6 +108,7 @@
 
       <label for="phone">연락처</label>
       <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" maxlength="20">
+      </div>
 
       <label for="email">이메일 <span class="hint">(선택) 적으면 서명본 사본을 메일로 보내드려요</span></label>
       <input id="email" type="email" autocomplete="email" maxlength="100">
@@ -137,6 +150,7 @@
         <button type="button" data-tab="tNew" class="on">새 계약</button>
         <button type="button" data-tab="tList">계약 찾기</button>
         <button type="button" data-tab="tSites">공사별 보기</button>
+        <button type="button" data-tab="tEmp">직원</button>
         <button type="button" data-tab="tSign">대표자 서명</button>
       </div>
 
@@ -186,18 +200,30 @@
             <label for="nIns">사회보험 예외 사항 <span class="hint">없으면 비워 두세요</span></label><input id="nIns" type="text">
             <label for="nExtra">그 밖의 사항(추가)</label><textarea id="nExtra" maxlength="500"></textarea>
           </details>
+          <div id="empPick">
+            <label>근로자 선택 <span class="hint">여러 명 고르면 사람마다 링크가 따로 만들어져요</span></label>
+            <input id="empSearch" type="text" placeholder="이름으로 찾기">
+            <div class="pick" id="empList"></div>
+            <p class="muted" id="empCount" style="margin:6px 0 0"></p>
+          </div>
           <label class="check"><input id="nSaveDefaults" type="checkbox"><span>이 근로조건을 이 공사의 기본값으로 저장 (다음에 이 공사를 고르면 자동으로 채워져요)</span></label>
           <div class="err" id="nErr"></div>
           <button type="submit" class="primary" id="nSave">저장하고 근로자 링크 만들기</button>
         </form>
         <div id="newDone" class="hidden">
-          <p class="ok-msg">근로자 링크를 만들었어요.</p>
+          <p class="ok-msg" id="newDoneMsg">근로자 링크를 만들었어요.</p>
+          <div id="bulkBox" class="hidden">
+            <div id="bulkList"></div>
+            <button type="button" class="ghost" id="bulkCopy" style="width:100%;margin-top:6px">링크 전체 복사</button>
+          </div>
+          <div id="singleBox">
           <div class="linkbox" id="newLink"></div>
           <div class="row">
             <button type="button" class="ghost" id="newShare" style="flex:1">공유하기</button>
             <button type="button" class="ghost" id="newCopy" style="flex:1">링크 복사</button>
           </div>
           <a class="primary" id="newSms" target="_top" style="display:block;text-align:center;text-decoration:none;border-radius:12px;padding:14px">문자로 보내기</a>
+          </div>
           <button type="button" class="ghost" id="newAgain" style="width:100%;margin-top:10px">같은 조건으로 한 명 더 만들기</button>
         </div>
       </div>
@@ -274,6 +300,33 @@
         </div>
       </div>
 
+      <!-- 직원 -->
+      <div id="tEmp" class="tab hidden">
+        <p class="muted">직원 정보를 미리 넣어 두면, 새 계약에서 골라 링크를 만들고 근로자는 확인 후 서명만 하면 돼요.</p>
+        <input id="eSearch" type="text" placeholder="이름으로 찾기">
+        <div id="eList" style="margin-top:10px"></div>
+        <details class="more" id="eFormBox">
+          <summary id="eFormTitle">직원 추가</summary>
+          <input type="hidden" id="eId">
+          <label for="eName">성명</label><input id="eName" type="text" maxlength="30">
+          <label>주민등록번호 <span class="hint" id="eRrnHint"></span></label>
+          <div class="rrn">
+            <input id="eRrn1" type="tel" inputmode="numeric" maxlength="6" placeholder="앞 6자리">
+            <span>-</span>
+            <input id="eRrn2" type="tel" inputmode="numeric" maxlength="7" placeholder="뒤 7자리">
+          </div>
+          <label for="eAddr">주소</label><input id="eAddr" type="text" maxlength="150">
+          <label for="ePhone">연락처</label><input id="ePhone" type="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
+          <label for="eEmail">이메일 <span class="hint">(선택) 서명본 사본을 보낼 주소</span></label><input id="eEmail" type="email" maxlength="100">
+          <label for="eMemo">메모 <span class="hint">(선택)</span></label><input id="eMemo" type="text" maxlength="200">
+          <div class="err" id="eErr"></div>
+          <div class="row">
+            <button type="button" class="ghost" id="eCancel" style="flex:1">새로 입력</button>
+            <button type="button" class="primary" id="eSave" style="flex:1;margin-top:0">저장</button>
+          </div>
+        </details>
+      </div>
+
       <!-- 대표자 서명 -->
       <div id="tSign" class="tab hidden">
         <p class="muted" id="ownerInfo"></p>
@@ -320,7 +373,7 @@ var google = { script: { run: makeRunner_(null, null) } };
   var pdfData = null, pdfName = 'contract.pdf';
 
   function show(id) {
-    ['loading', 'message', 'worker', 'done', 'admin'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
+    ['loading', 'message', 'birthGate', 'worker', 'done', 'admin'].forEach(function (x) { $(x).classList.toggle('hidden', x !== id); });
     window.scrollTo(0, 0);
   }
   function message(text) { $('message').textContent = text; show('message'); }
@@ -372,8 +425,20 @@ var google = { script: { run: makeRunner_(null, null) } };
 
   /* ---------- 근로자 화면 ---------- */
   var contractVersion = '';
+  var prefilled = false, birthValue = '';
   function renderContract(res) {
     contractVersion = res.version || '';
+    prefilled = !!res.worker;
+    if (prefilled) {
+      $('idFields').classList.add('hidden');
+      var pi = $('preInfo'); pi.classList.remove('hidden'); pi.innerHTML = '';
+      [['성명', res.worker.name], ['주민등록번호', res.worker.rrnMasked], ['주소', res.worker.address], ['연락처', res.worker.phone]].forEach(function (kv) {
+        var d = document.createElement('div'); var b = document.createElement('b'); b.textContent = kv[0] + ' : ';
+        d.appendChild(b); d.appendChild(document.createTextNode(kv[1] || '')); pi.appendChild(d);
+      });
+      var note = document.createElement('div'); note.className = 'muted'; note.style.marginTop = '6px';
+      note.textContent = '사업주가 미리 적어 둔 정보예요. 틀린 곳이 있으면 서명하지 말고 사업주에게 알려 주세요.'; pi.appendChild(note);
+    }
     $('title').textContent = res.title || '근로계약서';
     var box = $('lines'); box.innerHTML = '';
     res.lines.forEach(function (l) {
@@ -401,7 +466,9 @@ var google = { script: { run: makeRunner_(null, null) } };
         agreeContract: $('agreeContract').checked, agreePrivacy: $('agreePrivacy').checked
       };
       var err = '';
-      if (!f.name) err = '성명을 적어 주세요.';
+      f.birth = birthValue;
+      if (prefilled) { if (!f.agreeContract || !f.agreePrivacy) err = '확인란 두 곳에 체크해 주세요.'; else if (pad.isEmpty()) err = '서명을 해 주세요.'; }
+      else if (!f.name) err = '성명을 적어 주세요.';
       else if (f.rrnFront.length !== 6 || f.rrnBack.length !== 7) err = '주민등록번호 13자리를 확인해 주세요.';
       else if (!f.address) err = '주소를 적어 주세요.';
       else if (f.phone.replace(/\D/g, '').length < 9) err = '연락처를 확인해 주세요.';
@@ -583,6 +650,8 @@ var google = { script: { run: makeRunner_(null, null) } };
     $('editBanner').classList.toggle('hidden', !c);
     $('editBanner').textContent = c ? '서명 전 계약서를 고치는 중이에요. 저장해도 링크는 그대로이고, 근로자가 링크를 다시 열면 바뀐 내용이 보여요.' : '';
     $('nSave').textContent = c ? '수정 내용 저장' : '저장하고 근로자 링크 만들기';
+    if ($('empPick')) $('empPick').classList.toggle('hidden', !!c);
+    if (!c && $('empCount')) empCount();
   }
 
   function showTab(id) {
@@ -657,6 +726,56 @@ var google = { script: { run: makeRunner_(null, null) } };
     } else { copyText(link); }
   }
 
+  /* ---------- 직원 ---------- */
+  var picked = {};
+  function renderEmpPick() {
+    var box = $('empList'); if (!box) return; box.innerHTML = '';
+    var q = $('empSearch').value.trim();
+    var list = (A.data.employees || []).filter(function (e) { return !q || e.name.indexOf(q) >= 0; });
+    if (!(A.data.employees || []).length) box.innerHTML = '<p class="muted">직원 탭에서 직원을 먼저 추가하면 여기서 고를 수 있어요. 고르지 않으면 근로자가 직접 인적사항을 적는 링크가 만들어져요.</p>';
+    list.forEach(function (e) {
+      var l = document.createElement('label');
+      var c = document.createElement('input'); c.type = 'checkbox'; c.checked = !!picked[e.id];
+      c.onchange = function () { if (c.checked) picked[e.id] = true; else delete picked[e.id]; empCount(); };
+      var t = document.createElement('span'); t.textContent = e.name + ' · ' + (e.rrnMasked || '주민번호 없음') + (e.phone ? ' · ' + e.phone : '');
+      l.appendChild(c); l.appendChild(t); box.appendChild(l);
+    });
+    empCount();
+  }
+  function empCount() {
+    var n = Object.keys(picked).length;
+    $('empCount').textContent = n ? n + '명 선택 · 사람마다 링크가 따로 만들어져요' : '선택하지 않으면 근로자가 직접 인적사항을 적는 링크 1개가 만들어져요';
+    if (!A.editId) $('nSave').textContent = n > 1 ? n + '명 링크 한꺼번에 만들기' : '저장하고 근로자 링크 만들기';
+  }
+  function renderEmployees() {
+    var box = $('eList'); box.innerHTML = '';
+    var q = $('eSearch').value.trim();
+    var list = (A.data.employees || []).filter(function (e) { return !q || e.name.indexOf(q) >= 0; });
+    if (!list.length) box.innerHTML = '<p class="muted">등록된 직원이 없어요. 아래 "직원 추가"에서 넣어 주세요.</p>';
+    list.forEach(function (e) {
+      var d = document.createElement('div'); d.className = 'item';
+      var top = document.createElement('div'); top.className = 'top';
+      var n = document.createElement('span'); n.textContent = e.name; top.appendChild(n); d.appendChild(top);
+      var m = document.createElement('div'); m.className = 'muted';
+      m.textContent = (e.rrnMasked || '주민번호 없음') + (e.phone ? ' · ' + e.phone : '') + (e.address ? ' · ' + e.address : '');
+      d.appendChild(m);
+      var acts = document.createElement('div'); acts.className = 'acts';
+      var ed = document.createElement('button'); ed.type = 'button'; ed.textContent = '수정';
+      ed.onclick = function () { fillEmpForm(e); };
+      acts.appendChild(ed); d.appendChild(acts); box.appendChild(d);
+    });
+  }
+  function fillEmpForm(e) {
+    e = e || {};
+    $('eId').value = e.id || ''; $('eName').value = e.name || ''; $('eAddr').value = e.address || '';
+    $('ePhone').value = e.phone || ''; $('eEmail').value = e.email || ''; $('eMemo').value = e.memo || '';
+    $('eRrn1').value = ''; $('eRrn2').value = ''; $('eErr').textContent = '';
+    $('eRrnHint').textContent = e.id ? '바꿀 때만 입력하세요 (지금: ' + (e.rrnMasked || '없음') + ')' : '';
+    $('eFormTitle').textContent = e.id ? e.name + ' 정보 수정' : '직원 추가';
+    $('eFormBox').open = true;
+    $('eName').focus();
+  }
+
   function startAdmin() {
     google.script.run.withSuccessHandler(function (r) {
       A.data = r;
@@ -671,6 +790,7 @@ var google = { script: { run: makeRunner_(null, null) } };
       fillForm(r.lastTerms, false);
       if (!r.hasWebAppUrl) $('nErr').textContent = '설정 시트에 "웹앱 주소"를 먼저 넣어야 링크를 만들 수 있어요.';
       renderList();
+      renderEmployees(); renderEmpPick();
       show('admin');
     }).withFailureHandler(function (er) { message(er.message); }).adminLoad(params.key);
 
@@ -688,6 +808,7 @@ var google = { script: { run: makeRunner_(null, null) } };
       var f = {};
       Object.keys(fields).forEach(function (k) { f[k] = $(fields[k]).value.trim(); });
       f.saveDefaults = $('nSaveDefaults').checked;
+      f.employeeIds = A.editId ? [] : Object.keys(picked);
       if (f.place === NEW_SITE) {
         f.place = $('nSiteName').value.trim(); f.siteAddress = $('nSiteAddr').value.trim(); f.saveSite = $('nSaveSite').checked;
         if (!f.place) { $('nErr').textContent = '새 현장명을 적어 주세요.'; return; }
@@ -709,12 +830,30 @@ var google = { script: { run: makeRunner_(null, null) } };
       }
       google.script.run.withSuccessHandler(function (r) {
         btn.disabled = false; btn.textContent = '저장하고 근로자 링크 만들기';
-        A.lastLink = r.link;
+        A.lastLink = r.link; A.lastLinks = r.links || [];
         $('newLink').textContent = r.link;
+        var multi = (r.links || []).length > 1 || ((r.links || [])[0] || {}).name;
+        $('bulkBox').classList.toggle('hidden', !multi); $('singleBox').classList.toggle('hidden', !!((r.links || []).length > 1));
+        $('newDoneMsg').textContent = (r.links || []).length > 1 ? (r.links.length + '명의 근로자 링크를 만들었어요. 사람마다 자기 링크를 보내 주세요.') : '근로자 링크를 만들었어요.';
+        var bl = $('bulkList'); bl.innerHTML = '';
+        (r.links || []).forEach(function (x) {
+          if (!x.name) return;
+          var d = document.createElement('div'); d.className = 'item';
+          var t = document.createElement('div'); t.className = 'top'; t.textContent = x.name; d.appendChild(t);
+          var acts = document.createElement('div'); acts.className = 'acts';
+          var sh = document.createElement('button'); sh.type = 'button'; sh.textContent = '공유'; sh.onclick = function () { shareLink(x.link); };
+          var cp = document.createElement('button'); cp.type = 'button'; cp.textContent = '복사'; cp.onclick = function () { copyText(x.link); };
+          var sm = document.createElement('a'); sm.textContent = '문자'; sm.target = '_top';
+          sm.href = 'sms:?&body=' + encodeURIComponent(x.name + '님, 근로계약서 서명 링크입니다. 열어서 확인 후 서명해 주세요.\n' + x.link);
+          acts.appendChild(sh); acts.appendChild(cp); acts.appendChild(sm); d.appendChild(acts); bl.appendChild(d);
+        });
         $('newSms').href = 'sms:?&body=' + encodeURIComponent('근로계약서 서명 링크입니다. 열어서 확인 후 서명해 주세요.\n' + r.link);
         $('newForm').classList.add('hidden'); $('newDone').classList.remove('hidden');
         var t = {}; Object.keys(fields).forEach(function (k) { t[k] = f[k]; });
-        A.data.contracts.unshift({ id: r.id, status: '서명 대기', link: r.link, worker: '', signedAt: '', pdfUrl: '', terms: t });
+        (r.links || [{ id: r.id, link: r.link, name: '' }]).forEach(function (x) {
+          A.data.contracts.unshift({ id: x.id, status: '서명 대기', link: x.link, worker: x.name || '', signedAt: '', pdfUrl: '', terms: t, prefilled: !!x.name });
+        });
+        picked = {}; renderEmpPick();
         if (f.saveSite && !A.data.sites.some(function (x) { return x.name === f.place; })) A.data.sites.push({ name: f.place, address: f.siteAddress || '', start: '', end: '', template: '', defaults: null });
         A.data.lastTerms = t;
         rememberDefaults(f);
@@ -728,6 +867,26 @@ var google = { script: { run: makeRunner_(null, null) } };
     $('newShare').onclick = function () { shareLink(A.lastLink); };
     $('newCopy').onclick = function () { copyText(A.lastLink); };
     $('newAgain').onclick = function () { fillForm(A.data.lastTerms, true); };
+    $('empSearch').oninput = renderEmpPick;
+    $('eSearch').oninput = renderEmployees;
+    ['eRrn1', 'eRrn2'].forEach(function (id) { $(id).addEventListener('input', function () { this.value = this.value.replace(/\D/g, ''); if (id === 'eRrn1' && this.value.length === 6) $('eRrn2').focus(); }); });
+    $('eCancel').onclick = function () { fillEmpForm(null); };
+    $('eSave').onclick = function () {
+      var rrn = $('eRrn1').value + $('eRrn2').value;
+      var e = { id: $('eId').value, name: $('eName').value.trim(), rrn: rrn, address: $('eAddr').value.trim(),
+                phone: $('ePhone').value.trim(), email: $('eEmail').value.trim(), memo: $('eMemo').value.trim() };
+      if (!e.name) { $('eErr').textContent = '성명을 적어 주세요.'; return; }
+      if (rrn && rrn.length !== 13) { $('eErr').textContent = '주민등록번호 13자리를 확인해 주세요.'; return; }
+      if (!e.id && !rrn) { $('eErr').textContent = '주민등록번호를 적어 주세요.'; return; }
+      var b = this; b.disabled = true;
+      google.script.run.withSuccessHandler(function (r) {
+        b.disabled = false; A.data.employees = r.employees; renderEmployees(); renderEmpPick();
+        fillEmpForm(null); $('eFormBox').open = false; alert('저장했어요.');
+      }).withFailureHandler(function (er) { b.disabled = false; $('eErr').textContent = er.message; }).adminSaveEmployee(params.key, e);
+    };
+    $('bulkCopy').onclick = function () {
+      copyText((A.lastLinks || []).map(function (x) { return x.name + ' : ' + x.link; }).join('\n'));
+    };
 
     $('sAdd').onclick = function () {
       var n = $('sName').value.trim(), ad = $('sAddr').value.trim();
