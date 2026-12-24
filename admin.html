@@ -420,15 +420,7 @@
           </div>
         </div>
         <input id="eSearch" type="text" placeholder="이름으로 찾기">
-        <div id="eSelBar" class="item hidden" style="position:sticky;top:0;z-index:2;background:#fff;margin-top:10px">
-          <div class="top"><span id="eSelCount">0명 선택</span><button type="button" class="ghost" id="eSelAll" style="padding:6px 10px">보이는 직원 모두 선택</button></div>
-          <div class="acts">
-            <button type="button" id="eSelDel" style="color:#b3261e">선택한 직원 삭제</button>
-            <button type="button" id="eSelClear">선택 해제</button>
-          </div>
-        </div>
-        <div id="eList" style="margin-top:10px"></div>
-        <details class="more" id="eFormBox">
+        <details class="more" id="eFormBox" style="margin-top:10px">
           <summary id="eFormTitle">직원 추가</summary>
           <input type="hidden" id="eId">
           <label for="eName">성명</label><input id="eName" type="text" maxlength="30">
@@ -448,6 +440,14 @@
             <button type="button" class="primary" id="eSave" style="flex:1;margin-top:0">저장</button>
           </div>
         </details>
+        <div id="eSelBar" class="item hidden" style="position:sticky;top:0;z-index:2;background:#fff;margin-top:10px">
+          <div class="top"><span id="eSelCount">0명 선택</span><button type="button" class="ghost" id="eSelAll" style="padding:6px 10px">보이는 직원 모두 선택</button></div>
+          <div class="acts">
+            <button type="button" id="eSelDel" style="color:#b3261e">선택한 직원 삭제</button>
+            <button type="button" id="eSelClear">선택 해제</button>
+          </div>
+        </div>
+        <div id="eList" style="margin-top:10px"></div>
       </div>
 
       <!-- 대표자 서명 -->
@@ -1196,7 +1196,7 @@ var google = { script: { run: makeRunner_(null, null) } };
     var box = $('eList'); box.innerHTML = '';
     var q = $('eSearch').value.trim();
     var list = (A.data.employees || []).filter(function (e) { return !q || e.name.indexOf(q) >= 0; });
-    if (!list.length) box.innerHTML = '<p class="muted">등록된 직원이 없어요. 아래 "직원 추가"에서 넣어 주세요.</p>';
+    if (!list.length) box.innerHTML = '<p class="muted">등록된 직원이 없어요. 위 "직원 추가"에서 넣어 주세요.</p>';
     list.forEach(function (e) {
       var d = document.createElement('div'); d.className = 'item';
       var top = document.createElement('div'); top.className = 'top';
